@@ -23,6 +23,30 @@
 #include <zapata/functional/FunctionalParser.h>
 #include <zapata/functional/functional.h>
 
+namespace {
+auto emit(zpt::json const& _node, std::ostream& _out) -> void {
+    if (_node->is_object() && _node("functor")->ok()) {
+        _out << _node("functor")->string();
+        if (_node("params")->is_array() && _node("params")->size() != 0) {
+            _out << "(";
+            bool _first{ true };
+            for (auto&& [_, __, _param] : _node("params")) {
+                if (!_first) { _out << ","; }
+                _first = false;
+                ::emit(_param, _out);
+            }
+            _out << ")";
+        }
+        return;
+    }
+    if (_node->is_string()) {
+        _out << _node->string();
+        return;
+    }
+    _out << _node;
+}
+} // namespace
+
 auto zpt::functional::parse(std::string const& _in) -> zpt::json {
     std::istringstream _iss;
     _iss.str(_in);
@@ -36,4 +60,10 @@ auto zpt::functional::parse(std::istream& _in) -> zpt::json {
     _thread_local_parser.switchStreams(_in);
     _thread_local_parser.parse();
     return _root;
+}
+
+auto zpt::functional::to_string(zpt::json const& _function) -> std::string {
+    std::ostringstream _oss;
+    ::emit(_function, _oss);
+    return _oss.str();
 }

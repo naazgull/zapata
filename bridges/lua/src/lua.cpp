@@ -63,7 +63,7 @@ auto zpt::lua::bridge::setup_module(zpt::json _conf, callback_type _callback, bo
     expect(_conf("module")->is_string(), "Lua: module name must be provided");
     _callback(this->__underlying);
     if (_persist) {
-        zlog("Lua: loading builtin module " << _conf("module"), zpt::info);
+        zlog("Lua: loading builtin module " << _conf("module"), zpt::trace);
         this->__builtin_to_load.insert(
           std::make_pair(_conf("module")->string(), std::make_tuple(_callback, _conf)));
     }

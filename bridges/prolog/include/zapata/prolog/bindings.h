@@ -3,9 +3,15 @@
 namespace zpt {
 namespace prolog {
 namespace bindings {
-// auto make_request(term_t _protocol /*+*/, term_t _request /*-*/) -> foreign_t;
-// auto send_request(term_t _message /*+*/, term_t _reply /*-*/) -> foreign_t;
-// auto get_config(term_t _config /*-*/) -> foreign_t;
+/**
+ * @brief Registers all core `zpt_*` foreign predicates with the SWI-Prolog engine.
+ *
+ * Called by the base bindings plugin's load callback; also reachable through
+ * SWI's own loader via `install_libzapata_bridge_prolog_bindings`.
+ *
+ * @return void
+ */
+auto register_bindings() -> void;
 } // namespace bindings
 } // namespace prolog
 } // namespace zpt

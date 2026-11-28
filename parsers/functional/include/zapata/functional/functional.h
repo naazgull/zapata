@@ -50,5 +50,19 @@ auto parse(std::string const& _in) -> zpt::json;
  */
 auto parse(std::istream& _in) -> zpt::json;
 
+/**
+ * @brief Serializes a parsed functional expression back to textual form.
+ * @param _function JSON representation produced by `zpt::functional::parse`.
+ * @return Textual form of the functional expression.
+ *
+ * Functor objects are emitted as `name(param,param,...)`, or as the bare name
+ * when they carry no params; numbers keep their JSON textual representation;
+ * strings are emitted as-is, without quoting. This serializer is a debugging
+ * aid, not an exact inverse of `parse`: quoted strings and bare zero-argument
+ * variables parse into the same plain JSON string, so the original quoting is
+ * unrecoverable.
+ */
+auto to_string(zpt::json const& _function) -> std::string;
+
 } // namespace functional
 } // namespace zpt
