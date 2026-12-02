@@ -82,8 +82,9 @@ auto zpt::amqp_stream::persistent() const -> bool { return true; }
 auto zpt::amqp_stream::connect() -> amqp_stream& {
     auto& _host = this->__config("address")->string();
     auto _port = this->__config("port")->integer();
+    auto _idle_timeout =
+      this->__config("timeout_s")->ok() ? this->__config("timeout_s")->integer() * 1000 : 30000;
     this->__uri = std::format("amqp://{}:{}", _host, _port);
-
     zlog("Going to connect to " << this->__uri, zpt::trace);
 
     struct addrinfo _hints{};
@@ -112,8 +113,9 @@ auto zpt::amqp_stream::connect() -> amqp_stream& {
         expect(_errno == 0,
                "Error while initializing connection driver: E(" << _errno << ") "
                                                                 << std::strerror(_errno));
+        pn_transport_set_idle_timeout(this->__driver->transport, _idle_timeout);
 
-        if (zpt::log_lvl <= zpt::trace) {
+        if (zpt::log_lvl >= zpt::trace) {
             pn_transport_trace(this->__driver->transport, PN_TRACE_FRM);
             pn_transport_set_tracer(
               this->__driver->transport,
@@ -138,6 +140,11 @@ auto zpt::amqp_stream::connect() -> amqp_stream& {
         pn_data_put_symbol(_desired, pn_bytes_t{ 15, "ANONYMOUS-RELAY" });
         pn_data_exit(_desired);
 
+        auto _remote_timeout = pn_transport_get_remote_idle_timeout(this->__driver->transport);
+        if (_remote_timeout > 0 && _remote_timeout < _idle_timeout) {
+            pn_transport_set_idle_timeout(this->__driver->transport, _remote_timeout);
+        }
+
         pn_connection_open(this->__driver->connection);
 
         auto _session = pn_session(this->__driver->connection);
@@ -148,9 +155,10 @@ auto zpt::amqp_stream::connect() -> amqp_stream& {
 
         do { this->pump_io(); } while (!this->__connected->load());
 
-        for (auto& _topic : this->__subscriptions) { this->send_subscribe(_topic); }
-
         zlog("Connected to " << this->__uri, zpt::trace);
+
+        for (auto& _topic : this->__subscriptions) { this->send_subscribe(_topic); }
+        this->send_pending();
     }
     catch (...) {
         this->close();
@@ -211,7 +219,14 @@ auto zpt::amqp_stream::publish(zpt::message _payload) -> zpt::amqp_stream& {
     pn_link_send(this->__sender, _encoded.data(), _encoded_size);
     pn_link_advance(this->__sender);
 
-    this->pump_io();
+    try {
+        this->pump_io();
+    }
+    catch (zpt::ClosedException const& _e) {
+        this->__pending.push_back(_payload);
+        zlog("Holding message until reconnected", zpt::warning);
+        throw;
+    }
 
     return (*this);
 }
@@ -246,6 +261,22 @@ auto zpt::amqp_stream::send_subscribe(std::string const& _topic) -> zpt::amqp_st
     return (*this);
 }
 
+auto zpt::amqp_stream::send_pending() -> zpt::amqp_stream& {
+    if (this->__connected->load()) {
+        zlog("Sending " << this->__pending.size() << " pending messages", zpt::trace);
+        for (auto _it = this->__pending.begin(); _it != this->__pending.end();) {
+            try {
+                this->publish(*_it);
+                _it = this->__pending.erase(_it);
+            }
+            catch (...) {
+                ++_it;
+            }
+        }
+    }
+    return (*this);
+}
+
 auto zpt::amqp_stream::pump_io() -> void {
     for (;;) {
         auto _rb = pn_connection_driver_read_buffer(this->__driver.get());
@@ -262,7 +293,7 @@ auto zpt::amqp_stream::pump_io() -> void {
             break;
         }
         if (errno == EAGAIN || errno == EWOULDBLOCK) { break; }
-        if (errno == EPIPE) {
+        if (errno == EPIPE || errno == ECONNRESET) {
             this->dispose();
             throw_with_line_nr(zpt::ClosedException,
                                "Error while reading: E(" << errno << ") " << std::strerror(errno));
@@ -271,6 +302,11 @@ auto zpt::amqp_stream::pump_io() -> void {
     }
 
     this->process_events();
+
+    pn_transport_tick(this->__driver->transport,
+                      std::chrono::duration_cast<std::chrono::milliseconds>(
+                        std::chrono::steady_clock::now().time_since_epoch())
+                        .count());
 
     for (;;) {
         auto _wb = pn_connection_driver_write_buffer(this->__driver.get());
@@ -283,7 +319,7 @@ auto zpt::amqp_stream::pump_io() -> void {
             continue;
         }
         if (errno == EAGAIN || errno == EWOULDBLOCK) { break; }
-        if (errno == EPIPE) {
+        if (errno == EPIPE || errno == ECONNRESET) {
             this->dispose();
             throw_with_line_nr(zpt::ClosedException,
                                "Error while writing: E(" << errno << ") " << std::strerror(errno));

@@ -145,6 +145,8 @@ class amqp_stream : public basic_stream {
     std::set<std::string> __subscriptions;
     /** @brief Buffer of incoming messages waiting to be read. */
     std::vector<zpt::message> __buffer;
+    /** @brief Buffer of outgoing messages waiting to be sent. */
+    std::vector<zpt::message> __pending;
     /** @brief Monotonically increasing tag for tracking deliveries. */
     std::uint64_t __delivery_tag{ 0 };
 
@@ -157,6 +159,7 @@ class amqp_stream : public basic_stream {
      * @param _topic The topic or queue name to subscribe to.
      * @return Reference to this stream. */
     auto send_subscribe(std::string const& _topic) -> amqp_stream&;
+    auto send_pending() -> amqp_stream&;
     /** @brief Performs one cycle of socket I/O and proton event processing.
      * @return void */
     auto pump_io() -> void;
