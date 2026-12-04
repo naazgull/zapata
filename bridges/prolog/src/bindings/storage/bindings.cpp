@@ -52,54 +52,31 @@ auto release_blob(atom_t, void* _value) -> int {
 }
 #endif
 
-PL_blob_t _connection_blob{
+/**
+ * @brief Builds a blob type descriptor for a storage handle.
+ *
+ * Value-initialisation zeroes every member of `PL_blob_t`, so the descriptor
+ * carries only the fields this bridge defines and no member is left
+ * uninitialised, across both supported SWI-Prolog struct layouts.
+ */
+template<typename Handle>
+auto make_blob(char const* _name) -> PL_blob_t {
+    PL_blob_t _blob{};
 #if PLVERSION >= 110000
-    .magic = PL_BLOB_MAGIC,
+    _blob.magic = PL_BLOB_MAGIC;
 #endif
-    .flags = PL_BLOB_NOCOPY,
-    .name = "zpt_storage_connection",
-    .release = &::release_blob<zpt::storage::connection>
-};
-PL_blob_t _session_blob{
-#if PLVERSION >= 110000
-    .magic = PL_BLOB_MAGIC,
-#endif
-    .flags = PL_BLOB_NOCOPY,
-    .name = "zpt_storage_session",
-    .release = &::release_blob<zpt::storage::session>
-};
-PL_blob_t _database_blob{
-#if PLVERSION >= 110000
-    .magic = PL_BLOB_MAGIC,
-#endif
-    .flags = PL_BLOB_NOCOPY,
-    .name = "zpt_storage_database",
-    .release = &::release_blob<zpt::storage::database>
-};
-PL_blob_t _collection_blob{
-#if PLVERSION >= 110000
-    .magic = PL_BLOB_MAGIC,
-#endif
-    .flags = PL_BLOB_NOCOPY,
-    .name = "zpt_storage_collection",
-    .release = &::release_blob<zpt::storage::collection>
-};
-PL_blob_t _action_blob{
-#if PLVERSION >= 110000
-    .magic = PL_BLOB_MAGIC,
-#endif
-    .flags = PL_BLOB_NOCOPY,
-    .name = "zpt_storage_action",
-    .release = &::release_blob<zpt::storage::action>
-};
-PL_blob_t _result_blob{
-#if PLVERSION >= 110000
-    .magic = PL_BLOB_MAGIC,
-#endif
-    .flags = PL_BLOB_NOCOPY,
-    .name = "zpt_storage_result",
-    .release = &::release_blob<zpt::storage::result>
-};
+    _blob.flags = PL_BLOB_NOCOPY;
+    _blob.name = _name;
+    _blob.release = &::release_blob<Handle>;
+    return _blob;
+}
+
+PL_blob_t _connection_blob = ::make_blob<zpt::storage::connection>("zpt_storage_connection");
+PL_blob_t _session_blob = ::make_blob<zpt::storage::session>("zpt_storage_session");
+PL_blob_t _database_blob = ::make_blob<zpt::storage::database>("zpt_storage_database");
+PL_blob_t _collection_blob = ::make_blob<zpt::storage::collection>("zpt_storage_collection");
+PL_blob_t _action_blob = ::make_blob<zpt::storage::action>("zpt_storage_action");
+PL_blob_t _result_blob = ::make_blob<zpt::storage::result>("zpt_storage_result");
 
 template<typename Handle>
 auto push_handle(term_t _term, Handle _handle, PL_blob_t* _blob) -> foreign_t {
@@ -145,7 +122,7 @@ auto unify_json(term_t _term, zpt::json _value) -> foreign_t {
 /**
  * @brief Opens a storage connection through `zpt::make_connection`.
  */
-auto connect(term_t _config_pl /*+*/, term_t _connection_pl /*-*/) -> foreign_t {
+auto open_connection(term_t _config_pl /*+*/, term_t _connection_pl /*-*/) -> foreign_t {
     expect(PL_term_type(_config_pl) != PL_VARIABLE,
            "`zpt_storage_connect`'s first parameter must NOT be a variable");
     expect(PL_term_type(_connection_pl) == PL_VARIABLE,
@@ -377,7 +354,7 @@ auto limit(term_t _action_pl /*+*/, term_t _rows_pl /*+*/, term_t _out_pl /*-*/)
     return PL_unify(_out_pl, _action_pl);
 }
 
-auto bind(term_t _action_pl /*+*/, term_t _map_pl /*+*/, term_t _out_pl /*-*/) -> foreign_t {
+auto bind_map(term_t _action_pl /*+*/, term_t _map_pl /*+*/, term_t _out_pl /*-*/) -> foreign_t {
     auto& _action = ::get_handle<zpt::storage::action>(_action_pl, &::_action_blob);
     (*_action)->bind(::json_of(_map_pl));
     return PL_unify(_out_pl, _action_pl);
@@ -436,7 +413,7 @@ auto close_connection(term_t _connection_pl /*+*/) -> foreign_t {
  * @return void
  */
 auto zpt::prolog::bindings::storage::register_bindings() -> void {
-    PL_register_foreign("zpt_storage_connect", 2, (void*)::connect, 0);
+    PL_register_foreign("zpt_storage_connect", 2, (void*)::open_connection, 0);
     PL_register_foreign("zpt_storage_connect", 3, (void*)::connect_named, 0);
     PL_register_foreign("zpt_storage_session", 2, (void*)::session, 0);
     PL_register_foreign("zpt_storage_is_open", 1, (void*)::is_open, 0);
@@ -462,7 +439,7 @@ auto zpt::prolog::bindings::storage::register_bindings() -> void {
     PL_register_foreign("zpt_storage_fields", 3, (void*)::fields, 0);
     PL_register_foreign("zpt_storage_offset", 3, (void*)::offset, 0);
     PL_register_foreign("zpt_storage_limit", 3, (void*)::limit, 0);
-    PL_register_foreign("zpt_storage_bind", 3, (void*)::bind, 0);
+    PL_register_foreign("zpt_storage_bind", 3, (void*)::bind_map, 0);
     PL_register_foreign("zpt_storage_execute", 2, (void*)::execute, 0);
     PL_register_foreign("zpt_storage_fetch", 2, (void*)::fetch, 0);
     PL_register_foreign("zpt_storage_fetch", 3, (void*)::fetch_amount, 0);
