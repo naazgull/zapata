@@ -114,7 +114,7 @@ auto zpt::lua::bindings::http::stringify(lua_State* _state) -> int {
     _request.performative(::performative_for_method(_args("performative")->string()));
     if (_args("uri")->ok()) {
         _request.uri(_args("uri")->is_string() ? _args("uri")->string()
-                                                : zpt::uri::to_string(_args("uri")));
+                                               : zpt::uri::to_string(_args("uri")));
     }
     if (_args("version")->ok()) { _request.version(_args("version")->string()); }
     for (auto&& [_, _name, _value] : _args("headers")) {

@@ -160,6 +160,28 @@ class storage_key_store : public key_store {
     std::vector<unsigned char> __master_key;
 };
 
+/** @brief Role of an asymmetric key pair generated for the key store. */
+enum class key_role {
+    /** @brief Key encapsulation: sealed transport of fresh shared secrets. */
+    kem,
+    /** @brief Digital signatures: authentication of messages and material. */
+    signature
+};
+
+/**
+ * @brief Generates an asymmetric key pair for the given role.
+ *
+ * The algorithm follows the post-quantum support of the OpenSSL build: ML-KEM
+ * and ML-DSA where available, RSA-2048 (OAEP and PSS) otherwise. The private
+ * half is meant to be stored through @ref key_store::create or @ref
+ * key_store::rotate and reconstructed with the matching `from_private` of the
+ * crypto module; the public half is meant for distribution.
+ * @param _role The role of the key pair.
+ * @return JSON object with the `algorithm`, `public` and `private` fields;
+ *         both serialisations are base64.
+ */
+auto make_key_pair(key_role _role) -> zpt::json;
+
 } // namespace keystore
 
 /**

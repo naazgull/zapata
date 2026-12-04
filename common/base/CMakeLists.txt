@@ -125,3 +125,25 @@ set_target_properties(zapata_example_common_base_rsa
     COMPILE_FLAGS "${ZAPATA_COMPILE_FLAGS}"
     LINK_FLAGS "${ZAPATA_LINK_FLAGS}"
 )
+
+add_executable(zapata_example_common_base_pqc)
+add_dependencies(zapata_example_common_base_pqc
+  zapata-base
+)
+target_sources(zapata_example_common_base_pqc
+  PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/examples/pqc.cpp
+)
+target_include_directories(zapata_example_common_base_pqc
+  PRIVATE
+    zapata-base
+)
+target_link_libraries(zapata_example_common_base_pqc
+  PRIVATE
+    zapata-base
+)
+set_target_properties(zapata_example_common_base_pqc
+  PROPERTIES
+    COMPILE_FLAGS "${ZAPATA_COMPILE_FLAGS}"
+    LINK_FLAGS "${ZAPATA_LINK_FLAGS}"
+)

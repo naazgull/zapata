@@ -28,7 +28,7 @@ namespace {
 /**
  * @brief Frees the heap-allocated shared_ptr handle stored inside a blob.
  */
-template <typename Handle>
+template<typename Handle>
 auto delete_handle(void* _value) -> int {
     delete static_cast<std::shared_ptr<Handle>*>(_value);
     return TRUE;
@@ -38,7 +38,7 @@ auto delete_handle(void* _value) -> int {
 /**
  * @brief SWI 11 blob release callback: recovers the handle from the atom.
  */
-template <typename Handle>
+template<typename Handle>
 auto release_blob(atom_t _atom) -> int {
     return ::delete_handle<Handle>(PL_blob_data(_atom, nullptr, nullptr));
 }
@@ -46,7 +46,7 @@ auto release_blob(atom_t _atom) -> int {
 /**
  * @brief SWI 10 blob release callback: receives the handle directly.
  */
-template <typename Handle>
+template<typename Handle>
 auto release_blob(atom_t, void* _value) -> int {
     return ::delete_handle<Handle>(_value);
 }
@@ -58,50 +58,56 @@ PL_blob_t _connection_blob{
 #endif
     .flags = PL_BLOB_NOCOPY,
     .name = "zpt_storage_connection",
-    .release = &::release_blob<zpt::storage::connection> };
+    .release = &::release_blob<zpt::storage::connection>
+};
 PL_blob_t _session_blob{
 #if PLVERSION >= 110000
     .magic = PL_BLOB_MAGIC,
 #endif
     .flags = PL_BLOB_NOCOPY,
     .name = "zpt_storage_session",
-    .release = &::release_blob<zpt::storage::session> };
+    .release = &::release_blob<zpt::storage::session>
+};
 PL_blob_t _database_blob{
 #if PLVERSION >= 110000
     .magic = PL_BLOB_MAGIC,
 #endif
     .flags = PL_BLOB_NOCOPY,
     .name = "zpt_storage_database",
-    .release = &::release_blob<zpt::storage::database> };
+    .release = &::release_blob<zpt::storage::database>
+};
 PL_blob_t _collection_blob{
 #if PLVERSION >= 110000
     .magic = PL_BLOB_MAGIC,
 #endif
     .flags = PL_BLOB_NOCOPY,
     .name = "zpt_storage_collection",
-    .release = &::release_blob<zpt::storage::collection> };
+    .release = &::release_blob<zpt::storage::collection>
+};
 PL_blob_t _action_blob{
 #if PLVERSION >= 110000
     .magic = PL_BLOB_MAGIC,
 #endif
     .flags = PL_BLOB_NOCOPY,
     .name = "zpt_storage_action",
-    .release = &::release_blob<zpt::storage::action> };
+    .release = &::release_blob<zpt::storage::action>
+};
 PL_blob_t _result_blob{
 #if PLVERSION >= 110000
     .magic = PL_BLOB_MAGIC,
 #endif
     .flags = PL_BLOB_NOCOPY,
     .name = "zpt_storage_result",
-    .release = &::release_blob<zpt::storage::result> };
+    .release = &::release_blob<zpt::storage::result>
+};
 
-template <typename Handle>
+template<typename Handle>
 auto push_handle(term_t _term, Handle _handle, PL_blob_t* _blob) -> foreign_t {
     auto* _slot = new std::shared_ptr<Handle>{ std::make_shared<Handle>(std::move(_handle)) };
     return PL_unify_blob(_term, _slot, sizeof(*_slot), _blob);
 }
 
-template <typename Handle>
+template<typename Handle>
 auto get_handle(term_t _term, PL_blob_t* _blob) -> std::shared_ptr<Handle>& {
     void* _value = nullptr;
     PL_blob_t* _type = nullptr;
@@ -144,26 +150,24 @@ auto connect(term_t _config_pl /*+*/, term_t _connection_pl /*-*/) -> foreign_t 
            "`zpt_storage_connect`'s first parameter must NOT be a variable");
     expect(PL_term_type(_connection_pl) == PL_VARIABLE,
            "`zpt_storage_connect`'s second parameter must be a variable");
-    return ::push_handle(_connection_pl, zpt::make_connection(::json_of(_config_pl)),
-                         &::_connection_blob);
+    return ::push_handle(
+      _connection_pl, zpt::make_connection(::json_of(_config_pl)), &::_connection_blob);
 }
 
 /**
  * @brief Opens a storage connection of the named connector type.
  */
-auto connect_named(term_t _config_pl /*+*/,
-                   term_t _connector_pl /*+*/,
-                   term_t _connection_pl /*-*/) -> foreign_t {
+auto connect_named(term_t _config_pl /*+*/, term_t _connector_pl /*+*/, term_t _connection_pl /*-*/)
+  -> foreign_t {
     expect(PL_term_type(_config_pl) != PL_VARIABLE,
            "`zpt_storage_connect`'s first parameter must NOT be a variable");
     expect(PL_term_type(_connector_pl) != PL_VARIABLE,
            "`zpt_storage_connect`'s second parameter must NOT be a variable");
     expect(PL_term_type(_connection_pl) == PL_VARIABLE,
            "`zpt_storage_connect`'s third parameter must be a variable");
-    return ::push_handle(
-      _connection_pl,
-      zpt::make_connection(::json_of(_config_pl), ::string_of(_connector_pl)),
-      &::_connection_blob);
+    return ::push_handle(_connection_pl,
+                         zpt::make_connection(::json_of(_config_pl), ::string_of(_connector_pl)),
+                         &::_connection_blob);
 }
 
 auto session(term_t _connection_pl /*+*/, term_t _session_pl /*-*/) -> foreign_t {
@@ -210,15 +214,15 @@ auto sql(term_t _owner_pl /*+*/, term_t _statement_pl /*+*/, term_t _result_pl /
 auto database(term_t _session_pl /*+*/, term_t _name_pl /*+*/, term_t _database_pl /*-*/)
   -> foreign_t {
     auto& _session = ::get_handle<zpt::storage::session>(_session_pl, &::_session_blob);
-    return ::push_handle(_database_pl, (*_session)->database(::string_of(_name_pl)),
-                         &::_database_blob);
+    return ::push_handle(
+      _database_pl, (*_session)->database(::string_of(_name_pl)), &::_database_blob);
 }
 
 auto collection(term_t _database_pl /*+*/, term_t _name_pl /*+*/, term_t _collection_pl /*-*/)
   -> foreign_t {
     auto& _database = ::get_handle<zpt::storage::database>(_database_pl, &::_database_blob);
-    return ::push_handle(_collection_pl, (*_database)->collection(::string_of(_name_pl)),
-                         &::_collection_blob);
+    return ::push_handle(
+      _collection_pl, (*_database)->collection(::string_of(_name_pl)), &::_collection_blob);
 }
 
 auto backup(term_t _database_pl /*+*/, term_t _path_pl /*+*/, term_t _size_pl /*-*/) -> foreign_t {
@@ -238,10 +242,9 @@ auto restore(term_t _database_pl /*+*/, term_t _path_pl /*+*/, term_t _size_pl /
  */
 auto add(term_t _owner_pl /*+*/, term_t _document_pl /*+*/, term_t _action_pl /*-*/) -> foreign_t {
     if (::blob_type_of(_owner_pl) == &::_collection_blob) {
-        auto& _collection =
-          ::get_handle<zpt::storage::collection>(_owner_pl, &::_collection_blob);
-        return ::push_handle(_action_pl, (*_collection)->add(::json_of(_document_pl)),
-                             &::_action_blob);
+        auto& _collection = ::get_handle<zpt::storage::collection>(_owner_pl, &::_collection_blob);
+        return ::push_handle(
+          _action_pl, (*_collection)->add(::json_of(_document_pl)), &::_action_blob);
     }
     auto& _action = ::get_handle<zpt::storage::action>(_owner_pl, &::_action_blob);
     (*_action)->add(::json_of(_document_pl));
@@ -253,10 +256,9 @@ auto add(term_t _owner_pl /*+*/, term_t _document_pl /*+*/, term_t _action_pl /*
  */
 auto modify(term_t _owner_pl /*+*/, term_t _search_pl /*+*/, term_t _action_pl /*-*/) -> foreign_t {
     if (::blob_type_of(_owner_pl) == &::_collection_blob) {
-        auto& _collection =
-          ::get_handle<zpt::storage::collection>(_owner_pl, &::_collection_blob);
-        return ::push_handle(_action_pl, (*_collection)->modify(::json_of(_search_pl)),
-                             &::_action_blob);
+        auto& _collection = ::get_handle<zpt::storage::collection>(_owner_pl, &::_collection_blob);
+        return ::push_handle(
+          _action_pl, (*_collection)->modify(::json_of(_search_pl)), &::_action_blob);
     }
     auto& _action = ::get_handle<zpt::storage::action>(_owner_pl, &::_action_blob);
     (*_action)->modify(::json_of(_search_pl));
@@ -266,14 +268,12 @@ auto modify(term_t _owner_pl /*+*/, term_t _search_pl /*+*/, term_t _action_pl /
 /**
  * @brief Creates a delete action on a collection, or sets criteria on an action.
  */
-auto remove_documents(term_t _owner_pl /*+*/,
-                      term_t _search_pl /*+*/,
-                      term_t _action_pl /*-*/) -> foreign_t {
+auto remove_documents(term_t _owner_pl /*+*/, term_t _search_pl /*+*/, term_t _action_pl /*-*/)
+  -> foreign_t {
     if (::blob_type_of(_owner_pl) == &::_collection_blob) {
-        auto& _collection =
-          ::get_handle<zpt::storage::collection>(_owner_pl, &::_collection_blob);
-        return ::push_handle(_action_pl, (*_collection)->remove(::json_of(_search_pl)),
-                             &::_action_blob);
+        auto& _collection = ::get_handle<zpt::storage::collection>(_owner_pl, &::_collection_blob);
+        return ::push_handle(
+          _action_pl, (*_collection)->remove(::json_of(_search_pl)), &::_action_blob);
     }
     auto& _action = ::get_handle<zpt::storage::action>(_owner_pl, &::_action_blob);
     (*_action)->remove(::json_of(_search_pl));
@@ -288,11 +288,10 @@ auto replace(term_t _owner_pl /*+*/,
              term_t _document_pl /*+*/,
              term_t _action_pl /*-*/) -> foreign_t {
     if (::blob_type_of(_owner_pl) == &::_collection_blob) {
-        auto& _collection =
-          ::get_handle<zpt::storage::collection>(_owner_pl, &::_collection_blob);
-        return ::push_handle(
-          _action_pl, (*_collection)->replace(::string_of(_id_pl), ::json_of(_document_pl)),
-          &::_action_blob);
+        auto& _collection = ::get_handle<zpt::storage::collection>(_owner_pl, &::_collection_blob);
+        return ::push_handle(_action_pl,
+                             (*_collection)->replace(::string_of(_id_pl), ::json_of(_document_pl)),
+                             &::_action_blob);
     }
     auto& _action = ::get_handle<zpt::storage::action>(_owner_pl, &::_action_blob);
     (*_action)->replace(::string_of(_id_pl), ::json_of(_document_pl));
@@ -304,10 +303,9 @@ auto replace(term_t _owner_pl /*+*/,
  */
 auto find(term_t _owner_pl /*+*/, term_t _search_pl /*+*/, term_t _action_pl /*-*/) -> foreign_t {
     if (::blob_type_of(_owner_pl) == &::_collection_blob) {
-        auto& _collection =
-          ::get_handle<zpt::storage::collection>(_owner_pl, &::_collection_blob);
-        return ::push_handle(_action_pl, (*_collection)->find(::json_of(_search_pl)),
-                             &::_action_blob);
+        auto& _collection = ::get_handle<zpt::storage::collection>(_owner_pl, &::_collection_blob);
+        return ::push_handle(
+          _action_pl, (*_collection)->find(::json_of(_search_pl)), &::_action_blob);
     }
     auto& _action = ::get_handle<zpt::storage::action>(_owner_pl, &::_action_blob);
     (*_action)->find(::json_of(_search_pl));
@@ -315,16 +313,13 @@ auto find(term_t _owner_pl /*+*/, term_t _search_pl /*+*/, term_t _action_pl /*-
 }
 
 auto count(term_t _collection_pl /*+*/, term_t _count_pl /*-*/) -> foreign_t {
-    auto& _collection =
-      ::get_handle<zpt::storage::collection>(_collection_pl, &::_collection_blob);
+    auto& _collection = ::get_handle<zpt::storage::collection>(_collection_pl, &::_collection_blob);
     return PL_unify_integer(_count_pl, static_cast<long>((*_collection)->count()));
 }
 
-auto count_with_search(term_t _collection_pl /*+*/,
-                       term_t _search_pl /*+*/,
-                       term_t _count_pl /*-*/) -> foreign_t {
-    auto& _collection =
-      ::get_handle<zpt::storage::collection>(_collection_pl, &::_collection_blob);
+auto count_with_search(term_t _collection_pl /*+*/, term_t _search_pl /*+*/, term_t _count_pl /*-*/)
+  -> foreign_t {
+    auto& _collection = ::get_handle<zpt::storage::collection>(_collection_pl, &::_collection_blob);
     return PL_unify_integer(_count_pl,
                             static_cast<long>((*_collection)->count(::json_of(_search_pl))));
 }
@@ -356,9 +351,8 @@ auto sort(term_t _action_pl /*+*/,
           term_t _out_pl /*-*/) -> foreign_t {
     auto& _action = ::get_handle<zpt::storage::action>(_action_pl, &::_action_blob);
     auto _ascending = ::json_of(_ascending_pl);
-    expect(_ascending->is_bool() ||
-             (_ascending->is_string() &&
-              (_ascending->string() == "true" || _ascending->string() == "false")),
+    expect(_ascending->is_bool() || (_ascending->is_string() && (_ascending->string() == "true" ||
+                                                                 _ascending->string() == "false")),
            "`zpt_storage_sort`'s third parameter must be a boolean");
     auto _asc = _ascending->is_bool() ? _ascending->boolean() : _ascending->string() == "true";
     (*_action)->sort(::string_of(_attribute_pl), _asc);
@@ -399,9 +393,8 @@ auto fetch(term_t _result_pl /*+*/, term_t _documents_pl /*-*/) -> foreign_t {
     return ::unify_json(_documents_pl, (*_result)->fetch());
 }
 
-auto fetch_amount(term_t _result_pl /*+*/,
-                 term_t _amount_pl /*+*/,
-                 term_t _documents_pl /*-*/) -> foreign_t {
+auto fetch_amount(term_t _result_pl /*+*/, term_t _amount_pl /*+*/, term_t _documents_pl /*-*/)
+  -> foreign_t {
     auto& _result = ::get_handle<zpt::storage::result>(_result_pl, &::_result_blob);
     return ::unify_json(_documents_pl, (*_result)->fetch(::size_of(_amount_pl)));
 }
