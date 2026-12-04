@@ -840,8 +840,16 @@ auto zpt::events::call<T>::send_externally() -> zpt::events::state {
             if (_stream == nullptr) { return zpt::events::retrigger; }
         }
         catch (zpt::NoSuchElementException const& _e) {
-            _stream = zpt::make_stream<zpt::socketstream>(
-              _scheme, _host, _port, zpt::uri::scheme::is_encrypted(_uri), IPPROTO_TCP);
+            auto& _ssl_conf = zpt::GLOBAL_CONFIG()("transport")("ssl");
+            auto _ca_file = static_cast<std::string>(_ssl_conf("ca_file"));
+            auto _ca_dir = static_cast<std::string>(_ssl_conf("ca_dir"));
+            _stream = zpt::make_stream<zpt::socketstream>(_scheme,
+                                                          _host,
+                                                          _port,
+                                                          zpt::uri::scheme::is_encrypted(_uri),
+                                                          IPPROTO_TCP,
+                                                          _ca_file,
+                                                          _ca_dir);
             if (!this
                    ->__polling //
                    ->listen_on(_stream)
