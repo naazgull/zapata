@@ -1084,22 +1084,22 @@ auto zpt::storage::sqlite::action_find::add_select() -> void {
         if (_where.length() != 0) { _oss << " where " << _where << std::flush; }
     }
 
-    if (this->__limit != std::numeric_limits<size_t>::max()) {
-        _oss << " limit " << this->__limit << std::flush;
-    }
-
-    if (this->__offset != 0) { _oss << " offset " << this->__offset << std::flush; }
-
     if (this->__sort->size() != 0 && this->__sort->is_object()) {
         _oss << " order by ";
         bool _first{ true };
         for (auto&& [_, _key, _value] : this->__sort) {
             if (!_first) { _oss << ", "; }
             else { _first = false; }
-            _oss << zpt::storage::sqlite::quote_name(_key) << " " << _value;
+            _oss << zpt::storage::sqlite::quote_name(_key) << " " << _value->string();
         }
         _oss << std::flush;
     }
+
+    if (this->__limit != std::numeric_limits<size_t>::max()) {
+        _oss << " limit " << this->__limit << std::flush;
+    }
+
+    if (this->__offset != 0) { _oss << " offset " << this->__offset << std::flush; }
 
     this->prepare(_oss.str());
     this->__already_prepared = true;

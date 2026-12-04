@@ -103,3 +103,25 @@ set_target_properties(zapata_example_common_base
     COMPILE_FLAGS "${ZAPATA_COMPILE_FLAGS}"
     LINK_FLAGS "${ZAPATA_LINK_FLAGS}"
 )
+
+add_executable(zapata_example_common_base_rsa)
+add_dependencies(zapata_example_common_base_rsa
+  zapata-base
+)
+target_sources(zapata_example_common_base_rsa
+  PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/examples/rsa.cpp
+)
+target_include_directories(zapata_example_common_base_rsa
+  PRIVATE
+    zapata-base
+)
+target_link_libraries(zapata_example_common_base_rsa
+  PRIVATE
+    zapata-base
+)
+set_target_properties(zapata_example_common_base_rsa
+  PROPERTIES
+    COMPILE_FLAGS "${ZAPATA_COMPILE_FLAGS}"
+    LINK_FLAGS "${ZAPATA_LINK_FLAGS}"
+)

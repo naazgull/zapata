@@ -40,14 +40,6 @@
 #include <zapata/net/transport/amqp.h>
 #include <zapata/startup/startup.h>
 
-namespace {
-/** @brief Wraps a system call error check, throwing on non-zero errno.
- * @param _operation Description of the operation that failed.
- * @param _errno errno value to check.
- * @return void */
-auto check_error(std::string const& _operation, int _errno) -> void;
-} // namespace
-
 zpt::amqp_stream::amqp_stream(zpt::json _config)
   : zpt::basic_stream{ "amqp" }
   , __config{ _config } {}
@@ -57,34 +49,20 @@ auto zpt::amqp_stream::operator=(int) -> zpt::amqp_stream& { return (*this); }
 auto zpt::amqp_stream::operator<<(ostream_manipulator) -> zpt::amqp_stream& { return (*this); }
 
 auto zpt::amqp_stream::close() -> zpt::amqp_stream& {
-    zlog("Closing connection to " << this->__uri, zpt::trace);
-
     std::unique_lock _guard{ this->__driver_mutex };
-    if (this->__driver != nullptr) {
-        pn_connection_driver_close(this->__driver.get());
-        pn_connection_driver_destroy(this->__driver.get());
-        this->__driver.reset();
-    }
-
-    this->__connected->store(false);
-    this->__sender = nullptr;
-    this->__receiver = nullptr;
-
-    this->__underlying.reset(nullptr);
-    this->__fd = -1;
-    this->__state = zpt::stream_state::IDLE;
-
-    return (*this);
+    return this->dispose();
 }
 
 auto zpt::amqp_stream::read_without_io(std::any& _out) -> zpt::amqp_stream& {
     std::unique_lock _guard{ this->__driver_mutex };
-    if (!this->__connected->load()) { throw zpt::ClosedException("socket has been shutdown"); }
+    if (!this->__connected->load()) {
+        throw_with_line_nr(zpt::ClosedException, "socket has been shutdown");
+    }
 
     if (this->__buffer.size() == 0) { this->pump_io(); }
 
     if (this->__buffer.size() == 0) {
-        throw zpt::InterruptedException{ "control message received on AMQP socket" };
+        throw_with_line_nr(zpt::InterruptedException, "control message received on AMQP socket");
     }
 
     _out = std::make_any<zpt::message>(this->__buffer.back());
@@ -104,17 +82,19 @@ auto zpt::amqp_stream::persistent() const -> bool { return true; }
 auto zpt::amqp_stream::connect() -> amqp_stream& {
     auto& _host = this->__config("address")->string();
     auto _port = this->__config("port")->integer();
+    auto _idle_timeout =
+      this->__config("timeout_s")->ok() ? this->__config("timeout_s")->integer() * 1000 : 30000;
     this->__uri = std::format("amqp://{}:{}", _host, _port);
-
     zlog("Going to connect to " << this->__uri, zpt::trace);
 
     struct addrinfo _hints{};
     _hints.ai_family = AF_INET;
     _hints.ai_socktype = SOCK_STREAM;
     struct addrinfo* _resolved{ nullptr };
-    errno = 0;
-    ::check_error("resolving address",
-                  getaddrinfo(_host.data(), std::to_string(_port).data(), &_hints, &_resolved));
+    auto _errno = getaddrinfo(_host.data(), std::to_string(_port).data(), &_hints, &_resolved);
+    expect(_errno == 0,
+           "Error while resolving address: E(" << _errno << ") " << std::strerror(_errno));
+    zpt::sentry _guard{ [_resolved]() { ::freeaddrinfo(_resolved); } };
 
     try {
         std::unique_lock _guard{ this->__driver_mutex };
@@ -122,21 +102,20 @@ auto zpt::amqp_stream::connect() -> amqp_stream& {
                "Connection still active, can't reconnect");
 
         auto _fd = ::socket(AF_INET, SOCK_STREAM, IPPROTO_TCP);
-        errno = 0;
-        if (::connect(_fd, _resolved->ai_addr, _resolved->ai_addrlen) < 0) {
-            ::freeaddrinfo(_resolved);
-            ::check_error("connecting", errno);
-        }
-        ::freeaddrinfo(_resolved);
+        _errno = ::connect(_fd, _resolved->ai_addr, _resolved->ai_addrlen);
+        expect(_errno == 0,
+               "Error while connecting: E(" << _errno << ") " << std::strerror(_errno));
 
         this->__fd = _fd;
         this->__driver = std::make_unique<pn_connection_driver_t>();
 
-        errno = 0;
-        ::check_error("initializing connection driver",
-                      pn_connection_driver_init(this->__driver.get(), nullptr, nullptr));
+        _errno = pn_connection_driver_init(this->__driver.get(), nullptr, nullptr);
+        expect(_errno == 0,
+               "Error while initializing connection driver: E(" << _errno << ") "
+                                                                << std::strerror(_errno));
+        pn_transport_set_idle_timeout(this->__driver->transport, _idle_timeout);
 
-        if (zpt::log_lvl <= zpt::trace) {
+        if (zpt::log_lvl >= zpt::trace) {
             pn_transport_trace(this->__driver->transport, PN_TRACE_FRM);
             pn_transport_set_tracer(
               this->__driver->transport,
@@ -161,6 +140,11 @@ auto zpt::amqp_stream::connect() -> amqp_stream& {
         pn_data_put_symbol(_desired, pn_bytes_t{ 15, "ANONYMOUS-RELAY" });
         pn_data_exit(_desired);
 
+        auto _remote_timeout = pn_transport_get_remote_idle_timeout(this->__driver->transport);
+        if (_remote_timeout > 0 && _remote_timeout < _idle_timeout) {
+            pn_transport_set_idle_timeout(this->__driver->transport, _remote_timeout);
+        }
+
         pn_connection_open(this->__driver->connection);
 
         auto _session = pn_session(this->__driver->connection);
@@ -171,12 +155,13 @@ auto zpt::amqp_stream::connect() -> amqp_stream& {
 
         do { this->pump_io(); } while (!this->__connected->load());
 
-        for (auto& _topic : this->__subscriptions) { this->send_subscribe(_topic); }
-
         zlog("Connected to " << this->__uri, zpt::trace);
+
+        for (auto& _topic : this->__subscriptions) { this->send_subscribe(_topic); }
+        this->send_pending();
     }
     catch (...) {
-        if (this->__driver != nullptr) { this->close(); }
+        this->close();
         throw;
     }
     return (*this);
@@ -186,7 +171,9 @@ auto zpt::amqp_stream::is_connected() const -> bool { return this->__connected->
 
 auto zpt::amqp_stream::subscribe(std::string const& _topic) -> zpt::amqp_stream& {
     std::unique_lock _guard{ this->__driver_mutex };
-    if (!this->__connected->load()) { throw zpt::ClosedException("socket has been shutdown"); }
+    if (!this->__connected->load()) {
+        throw_with_line_nr(zpt::ClosedException, "socket has been shutdown");
+    }
     this->send_subscribe(_topic);
     this->__subscriptions.insert(_topic);
     return (*this);
@@ -207,7 +194,9 @@ auto zpt::amqp_stream::publish(zpt::message _payload) -> zpt::amqp_stream& {
     _oss.flush();
     auto _payload_str = _oss.str();
     std::unique_lock _guard{ this->__driver_mutex };
-    if (!this->__connected->load()) { throw zpt::ClosedException("socket has been shutdown"); }
+    if (!this->__connected->load()) {
+        throw_with_line_nr(zpt::ClosedException, "socket has been shutdown");
+    }
 
     auto _content_type = _payload->headers()("Content-Type");
     auto* _msg = pn_message();
@@ -230,14 +219,23 @@ auto zpt::amqp_stream::publish(zpt::message _payload) -> zpt::amqp_stream& {
     pn_link_send(this->__sender, _encoded.data(), _encoded_size);
     pn_link_advance(this->__sender);
 
-    this->pump_io();
+    try {
+        this->pump_io();
+    }
+    catch (zpt::ClosedException const& _e) {
+        this->__pending.push_back(_payload);
+        zlog("Holding message until reconnected", zpt::warning);
+        throw;
+    }
 
     return (*this);
 }
 
 auto zpt::amqp_stream::loop_misc() -> amqp_stream& {
     std::unique_lock _guard{ this->__driver_mutex };
-    if (!this->__connected->load()) { throw zpt::ClosedException("socket has been shutdown"); }
+    if (!this->__connected->load()) {
+        throw_with_line_nr(zpt::ClosedException, "socket has been shutdown");
+    }
     this->pump_io();
     return (*this);
 }
@@ -263,6 +261,22 @@ auto zpt::amqp_stream::send_subscribe(std::string const& _topic) -> zpt::amqp_st
     return (*this);
 }
 
+auto zpt::amqp_stream::send_pending() -> zpt::amqp_stream& {
+    if (this->__connected->load()) {
+        zlog("Sending " << this->__pending.size() << " pending messages", zpt::trace);
+        for (auto _it = this->__pending.begin(); _it != this->__pending.end();) {
+            try {
+                this->publish(*_it);
+                _it = this->__pending.erase(_it);
+            }
+            catch (...) {
+                ++_it;
+            }
+        }
+    }
+    return (*this);
+}
+
 auto zpt::amqp_stream::pump_io() -> void {
     for (;;) {
         auto _rb = pn_connection_driver_read_buffer(this->__driver.get());
@@ -279,10 +293,20 @@ auto zpt::amqp_stream::pump_io() -> void {
             break;
         }
         if (errno == EAGAIN || errno == EWOULDBLOCK) { break; }
-        ::check_error("reading", errno);
+        if (errno == EPIPE || errno == ECONNRESET) {
+            this->dispose();
+            throw_with_line_nr(zpt::ClosedException,
+                               "Error while reading: E(" << errno << ") " << std::strerror(errno));
+        }
+        expect(errno == 0, "Error while reading: E(" << errno << ") " << std::strerror(errno));
     }
 
     this->process_events();
+
+    pn_transport_tick(this->__driver->transport,
+                      std::chrono::duration_cast<std::chrono::milliseconds>(
+                        std::chrono::steady_clock::now().time_since_epoch())
+                        .count());
 
     for (;;) {
         auto _wb = pn_connection_driver_write_buffer(this->__driver.get());
@@ -295,7 +319,12 @@ auto zpt::amqp_stream::pump_io() -> void {
             continue;
         }
         if (errno == EAGAIN || errno == EWOULDBLOCK) { break; }
-        ::check_error("writing", errno);
+        if (errno == EPIPE || errno == ECONNRESET) {
+            this->dispose();
+            throw_with_line_nr(zpt::ClosedException,
+                               "Error while writing: E(" << errno << ") " << std::strerror(errno));
+        }
+        expect(errno == 0, "Error while writing: E(" << errno << ") " << std::strerror(errno));
     }
 }
 
@@ -387,10 +416,22 @@ auto zpt::amqp_stream::on_log(std::string const& _message, zpt::LogLevel _level)
     zlog(_message, _level);
 }
 
-namespace {
-auto check_error(std::string const& _operation, int _errno) -> void {
-    if (_errno == 0) { return; }
-    expect(_errno == 0,
-           "Error while " << _operation << ": E(" << _errno << ") " << std::strerror(_errno));
+auto zpt::amqp_stream::dispose() -> zpt::amqp_stream& {
+    zlog("Closing connection to " << this->__uri, zpt::trace);
+
+    if (this->__driver != nullptr) {
+        pn_connection_driver_close(this->__driver.get());
+        pn_connection_driver_destroy(this->__driver.get());
+        this->__driver.reset();
+    }
+
+    this->__connected->store(false);
+    this->__sender = nullptr;
+    this->__receiver = nullptr;
+
+    this->__underlying.reset(nullptr);
+    this->__fd = -1;
+    this->__state = zpt::stream_state::IDLE;
+
+    return (*this);
 }
-} // namespace

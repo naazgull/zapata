@@ -75,7 +75,6 @@ add_dependencies(zapata-bridge-lua-plugin
 target_sources(zapata-bridge-lua-plugin
   PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}/src/plugin.cpp
-    ${CMAKE_CURRENT_SOURCE_DIR}/src/bindings.cpp
 )
 target_include_directories(zapata-bridge-lua-plugin
   PRIVATE
@@ -166,6 +165,70 @@ target_link_libraries(zapata_example_bridge_lua
     ${LUA_LIBRARIES}
 )
 set_target_properties(zapata_example_bridge_lua
+  PROPERTIES
+    COMPILE_FLAGS "${ZAPATA_COMPILE_FLAGS}"
+    LINK_FLAGS "${ZAPATA_LINK_FLAGS}"
+)
+
+add_subdirectory(src/bindings/base)
+add_subdirectory(src/bindings/storage)
+add_subdirectory(src/bindings/json)
+add_subdirectory(src/bindings/http)
+add_subdirectory(src/bindings/uri)
+add_subdirectory(src/bindings/functional)
+
+add_executable(zapata_example_bridge_lua_bindings)
+add_dependencies(zapata_example_bridge_lua_bindings
+  zapata-base
+  zapata-parser-json
+  zapata-bridge-base
+  zapata-bridge-lua
+  zapata-bridge-lua-bindings-base-plugin
+  zapata-bridge-lua-bindings-functional-plugin
+  zapata-bridge-lua-bindings-http-plugin
+  zapata-bridge-lua-bindings-json-plugin
+  zapata-bridge-lua-bindings-storage-plugin
+  zapata-bridge-lua-bindings-uri-plugin
+  zapata-storage-connector
+  zapata-storage-sqlite
+)
+target_sources(zapata_example_bridge_lua_bindings
+  PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/examples/lua_bindings.cpp
+)
+target_include_directories(zapata_example_bridge_lua_bindings
+  PRIVATE
+    zapata-base
+    zapata-parser-json
+    zapata-bridge-base
+    zapata-bridge-lua
+    zapata-bridge-lua-bindings-base-plugin
+    zapata-bridge-lua-bindings-functional-plugin
+    zapata-bridge-lua-bindings-http-plugin
+    zapata-bridge-lua-bindings-json-plugin
+    zapata-bridge-lua-bindings-storage-plugin
+    zapata-bridge-lua-bindings-uri-plugin
+    zapata-storage-connector
+    zapata-storage-sqlite
+    ${BRIDGE_LUA_INCLUDE_DIR}
+)
+target_link_libraries(zapata_example_bridge_lua_bindings
+  PRIVATE
+    zapata-base
+    zapata-parser-json
+    zapata-bridge-base
+    zapata-bridge-lua
+    zapata-bridge-lua-bindings-base-plugin
+    zapata-bridge-lua-bindings-functional-plugin
+    zapata-bridge-lua-bindings-http-plugin
+    zapata-bridge-lua-bindings-json-plugin
+    zapata-bridge-lua-bindings-storage-plugin
+    zapata-bridge-lua-bindings-uri-plugin
+    zapata-storage-connector
+    zapata-storage-sqlite
+    ${LUA_LIBRARIES}
+)
+set_target_properties(zapata_example_bridge_lua_bindings
   PROPERTIES
     COMPILE_FLAGS "${ZAPATA_COMPILE_FLAGS}"
     LINK_FLAGS "${ZAPATA_LINK_FLAGS}"

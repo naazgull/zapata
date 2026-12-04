@@ -2,7 +2,7 @@ set(BRIDGE_PROLOG_INCLUDE_DIR
   ${CMAKE_CURRENT_SOURCE_DIR}/include
 )
 
-find_package(SWIPL 10 QUIET)
+find_package(SWIPL QUIET)
 
 if(NOT SWIPL_FOUND)
   message(STATUS "zapata-bridge-prolog skipped: SWI-Prolog not found")
@@ -99,65 +99,8 @@ set_target_properties(zapata-bridge-prolog-plugin
     LINK_FLAGS "${ZAPATA_LINK_FLAGS} -shared"
 )
 
-add_library(zapata_bridge_prolog_bindings SHARED)
-add_dependencies(zapata_bridge_prolog_bindings
-  zapata-base
-  zapata-parser-json
-  zapata-events
-  zapata-engine-startup
-  zapata-bridge-base
-  zapata-bridge-prolog
-  zapata-runtime
-)
-target_sources(zapata_bridge_prolog_bindings
-  PRIVATE
-    ${CMAKE_CURRENT_SOURCE_DIR}/src/bindings.cpp
-)
-target_include_directories(zapata_bridge_prolog_bindings
-  PRIVATE
-    zapata-base
-    zapata-common-catalog
-    zapata-globals
-    zapata-events
-    zapata-lockfree
-    zapata-parser-json
-    zapata-engine-startup
-    zapata-bridge-base
-    zapata-bridge-prolog
-    zapata-engine-rest
-    zapata-engine-transport
-    zapata-runtime
-    ${BRIDGE_PROLOG_INCLUDE_DIR}
-  INTERFACE
-    $<BUILD_INTERFACE:${BRIDGE_PROLOG_INCLUDE_DIR}>
-    $<INSTALL_INTERFACE:include>
-)
-target_link_libraries(zapata_bridge_prolog_bindings
-  PUBLIC
-    zapata-base
-    zapata-common-catalog
-    zapata-parser-json
-    zapata-events
-    zapata-lockfree
-    zapata-engine-startup
-    zapata-bridge-base
-    zapata-bridge-prolog
-    zapata-engine-rest
-    zapata-engine-transport
-    swipl::libswipl
-    zapata-runtime
-    zapata-storage-sqlite
-)
-set_target_properties(zapata_bridge_prolog_bindings
-  PROPERTIES
-    VERSION ${PROJECT_VERSION}
-    SOVERSION ${PROJECT_VERSION_MAJOR}
-    COMPILE_FLAGS "${ZAPATA_COMPILE_FLAGS} -fPIC"
-    LINK_FLAGS "${ZAPATA_LINK_FLAGS} -shared"
-)
-
 include(GNUInstallDirs)
-install(TARGETS zapata-bridge-prolog zapata_bridge_prolog_bindings
+install(TARGETS zapata-bridge-prolog
   EXPORT zapata
   LIBRARY
     DESTINATION ${CMAKE_INSTALL_LIBDIR}
@@ -232,6 +175,71 @@ target_link_libraries(zapata_example_integration_prolog
     swipl::libswipl
 )
 set_target_properties(zapata_example_integration_prolog
+  PROPERTIES
+    COMPILE_FLAGS "${ZAPATA_COMPILE_FLAGS}"
+    LINK_FLAGS "${ZAPATA_LINK_FLAGS}"
+)
+
+add_subdirectory(src/bindings/base)
+add_subdirectory(src/bindings/storage)
+add_subdirectory(src/bindings/json)
+add_subdirectory(src/bindings/http)
+add_subdirectory(src/bindings/uri)
+add_subdirectory(src/bindings/functional)
+
+add_executable(zapata_example_bridge_prolog_bindings)
+add_dependencies(zapata_example_bridge_prolog_bindings
+  zapata-base
+  zapata-parser-json
+  zapata-bridge-base
+  zapata-bridge-prolog
+  zapata-bridge-prolog-bindings-base-plugin
+  zapata-bridge-prolog-bindings-functional-plugin
+  zapata-bridge-prolog-bindings-http-plugin
+  zapata-bridge-prolog-bindings-json-plugin
+  zapata-bridge-prolog-bindings-storage-plugin
+  zapata-bridge-prolog-bindings-uri-plugin
+  zapata-storage-connector
+  zapata-storage-sqlite
+)
+target_sources(zapata_example_bridge_prolog_bindings
+  PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/examples/prolog_bindings.cpp
+)
+target_include_directories(zapata_example_bridge_prolog_bindings
+  PRIVATE
+    zapata-base
+    zapata-parser-json
+    zapata-bridge-base
+    zapata-bridge-prolog
+    zapata-bridge-prolog-bindings-base-plugin
+    zapata-bridge-prolog-bindings-functional-plugin
+    zapata-bridge-prolog-bindings-http-plugin
+    zapata-bridge-prolog-bindings-json-plugin
+    zapata-bridge-prolog-bindings-storage-plugin
+    zapata-bridge-prolog-bindings-uri-plugin
+    zapata-storage-connector
+    zapata-storage-sqlite
+    swipl::libswipl
+    ${BRIDGE_PROLOG_INCLUDE_DIR}
+)
+target_link_libraries(zapata_example_bridge_prolog_bindings
+  PRIVATE
+    zapata-base
+    zapata-parser-json
+    zapata-bridge-base
+    zapata-bridge-prolog
+    zapata-bridge-prolog-bindings-base-plugin
+    zapata-bridge-prolog-bindings-functional-plugin
+    zapata-bridge-prolog-bindings-http-plugin
+    zapata-bridge-prolog-bindings-json-plugin
+    zapata-bridge-prolog-bindings-storage-plugin
+    zapata-bridge-prolog-bindings-uri-plugin
+    zapata-storage-connector
+    zapata-storage-sqlite
+    swipl::libswipl
+)
+set_target_properties(zapata_example_bridge_prolog_bindings
   PROPERTIES
     COMPILE_FLAGS "${ZAPATA_COMPILE_FLAGS}"
     LINK_FLAGS "${ZAPATA_LINK_FLAGS}"

@@ -85,10 +85,10 @@ auto zpt::log(std::string const& _text,
             if (_colored) { _oss << "\033[0;36m"; }
             _oss << zpt::tostr(time(nullptr), "%b %d %H:%M:%S");
             if (_colored) { _oss << "\033[0m" << level_sgr(_level); }
-            _oss << " " << _host << " " << *zpt::log_pname << "[" << zpt::log_pid << "]: ["
-                 << zpt::log_lvl_names[_level] << "] {" << zpt::this_thread::name() << "} " << _text
-                 << " (" << std::filesystem::path(_file).filename().string() << ":" << _line << ")"
-                 << std::endl
+            _oss << " " << _host << " " << *zpt::log_pname << "[" << zpt::log_pid << "]{"
+                 << zpt::this_thread::name() << "}: [" << zpt::log_lvl_names[_level] << "] "
+                 << _text << " (" << std::filesystem::path(_file).filename().string() << ":"
+                 << _line << ")" << std::endl
                  << std::flush;
             if (_colored) { _oss << "\033[0m"; }
             (*zpt::log_fd) << _oss.str() << std::flush;

@@ -2,10 +2,12 @@
  * @file bindings.cpp
  * @brief SWI-Prolog foreign interface for Zapata.
  *
- * Implements five Prolog predicates: zpt_make_request/2, zpt_call/2,
- * zpt_config/1, zpt_log/1, and zpt_value_for/3. Each converts between
+ * Implements the core Prolog predicates: zpt_make_request/2, zpt_call/2,
+ * zpt_config/1, zpt_global/2, zpt_log/1, zpt_value_for/3,
+ * zpt_is_in_shutdown/1 and zpt_consult_log/1. Each converts between
  * Prolog terms and JSON for seamless integration with the Zapata framework.
  *
+ * @see zpt::prolog::bindings::register_bindings
  * @see install_libzapata_bridge_prolog_bindings
  */
 
@@ -48,7 +50,7 @@ static auto make_request(term_t _protocol_pl /*+*/, term_t _request_pl /*-*/) ->
  * configured transport layer, and waits for the response (with 20-second timeout).
  * The response is then pushed onto the Prolog stack.
  *
- * @param _request_pl The Prolog term containing the HTTP request parameters:
+ * @param _request_pl The Prolog term with the HTTP request parameters:
  *                     - protocol (string)
  *                     - performative (string, e.g., "GET", "POST")
  *                     - uri (JSON object)
@@ -88,7 +90,7 @@ static auto send_request(term_t _request_pl /*+*/, term_t _reply_pl /*-*/) -> fo
         while (_context->state() <= zpt::CALL_STATE_SENT) {
             auto _lap = std::chrono::duration_cast<std::chrono::seconds>(
                           std::chrono::steady_clock::now().time_since_epoch())
-                          .count();
+                        .count();
             if (_lap - _start > _timeout) {
                 auto _reply = zpt::prolog::to_object({ "status", 408 });
                 return PL_unify_term(_reply_pl, PL_TERM, *_reply);
@@ -172,10 +174,10 @@ static auto global(term_t _global_key_pl /*+*/, term_t _global_value_pl /*?*/) -
  * Zapata's logging system. Accepts either a single string/atom or a list
  * of terms, converting them to a single log message.
  *
- * @param _to_log The Prolog term to log - either a string/atom or a list of terms
+ * @param _to_log_pl The Prolog term to log - either a string/atom or a list of terms
  * @return foreign_t 1 on success
  *
- * @throws expect Failed if _to_log is a variable
+ * @throws expect Failed if _to_log_pl is a variable
  *
  * Example Prolog usage:
  * @code
@@ -183,11 +185,11 @@ static auto global(term_t _global_key_pl /*+*/, term_t _global_value_pl /*?*/) -
  * ?- zpt_log([Debug, "Connection established", Info, "Processing request"]).
  * @endcode
  */
-static auto send_to_log(term_t _to_log /*+*/) -> foreign_t {
-    expect(PL_term_type(_to_log) != PL_VARIABLE,
+static auto send_to_log(term_t _to_log_pl /*+*/) -> foreign_t {
+    expect(PL_term_type(_to_log_pl) != PL_VARIABLE,
            "`zpt_config`'s second parameter must NOT be a variable");
 
-    auto _args = zpt::prolog::to_json(_to_log);
+    auto _args = zpt::prolog::to_json(_to_log_pl);
     if (_args->type() == zpt::JSArray) {
         std::ostringstream _oss;
         for (auto&& [_, __, _value] : _args) { _oss << static_cast<std::string>(_value); }
@@ -247,7 +249,8 @@ static auto get_value_for_key(term_t _to_search_pl /*+*/,
 /**
  * @brief Retrieves whether or not the system is in shutdown.
  *
- * @return bool True if the system is in shutdown.
+ * @param _result_pl The Prolog term to store the shutdown flag
+ * @return foreign_t 1 on success
  */
 static auto is_in_shutdown(term_t _result_pl /*?*/) -> foreign_t {
     auto _result = zpt::prolog::to_object(zpt::runtime::is_in_shutdown());
@@ -255,14 +258,10 @@ static auto is_in_shutdown(term_t _result_pl /*?*/) -> foreign_t {
 }
 
 /**
- * @brief Sets or unifies the global Prolog variable identified by the first parameter with the
- * second parameter.
+ * @brief Records the given message in the per-thread consult log global.
  *
- * @param _global_key_pl The identifier of the global
- * @param _global_value_pl The Prolog term to unify with the value of the given global
- * @return foreign_t 1 on success, throws exception on error
- *
- * @throws expect Failed if _global_key_pl is not a atom or string
+ * @param _message_pl The Prolog term to record
+ * @return foreign_t 1 on success
  */
 static auto consult_log(term_t _message_pl /*+*/) -> foreign_t {
     auto _message = zpt::prolog::to_json(_message_pl);
@@ -279,22 +278,24 @@ static auto consult_log(term_t _message_pl /*+*/) -> foreign_t {
 } // namespace
 
 /**
- * @brief SWI-Prolog library initializer that registers all `zpt_*` foreign predicates.
+ * @brief Registers all core `zpt_*` foreign predicates with the SWI-Prolog engine.
  *
- * Registers all Zapata Prolog bridge foreign functions with the SWI-Prolog engine.
- * This function should be called by the Prolog library initialization code to make
- * the `zpt_*` predicates available to Prolog programs.
+ * Called directly by the base bindings plugin's load callback, since the plugin
+ * system has already brought this library into the process address space.
  *
- * @return install_t SWI-Prolog install_t handle
+ * @return void
  *
  * Registered predicates:
  * - zpt_make_request/2 - Create HTTP request from protocol
  * - zpt_call/2 - Send HTTP request and receive response
  * - zpt_config/1 - Get global Zapata configuration
+ * - zpt_global/2 - Get or set a bridge global
  * - zpt_log/1 - Log message via Zapata logging system
  * - zpt_value_for/3 - Get value by key from list or compound term
+ * - zpt_is_in_shutdown/1 - Whether the system is shutting down
+ * - zpt_consult_log/1 - Record a message in the per-thread consult log
  */
-extern "C" auto install_libzapata_bridge_prolog_bindings() -> install_t {
+auto zpt::prolog::bindings::register_bindings() -> void {
     PL_register_foreign("zpt_make_request", 2, (void*)::make_request, 0);
     PL_register_foreign("zpt_call", 2, (void*)::send_request, 0);
     PL_register_foreign("zpt_config", 1, (void*)::get_config, 0);
@@ -303,4 +304,16 @@ extern "C" auto install_libzapata_bridge_prolog_bindings() -> install_t {
     PL_register_foreign("zpt_value_for", 3, (void*)::get_value_for_key, 0);
     PL_register_foreign("zpt_is_in_shutdown", 1, (void*)::is_in_shutdown, 0);
     PL_register_foreign("zpt_consult_log", 1, (void*)::consult_log, 0);
+}
+
+/**
+ * @brief SWI-Prolog library initializer that registers all `zpt_*` foreign predicates.
+ *
+ * Entry point for SWI's own loader: `use_foreign_library` on this library calls
+ * this function, which delegates to `zpt::prolog::bindings::register_bindings`.
+ *
+ * @return install_t SWI-Prolog install_t handle
+ */
+extern "C" auto install_libzapata_bridge_prolog_bindings() -> install_t {
+    zpt::prolog::bindings::register_bindings();
 }

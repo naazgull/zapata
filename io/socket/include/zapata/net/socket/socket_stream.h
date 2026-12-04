@@ -44,8 +44,14 @@
 #include <netdb.h>
 #include <netinet/in.h>
 #include <openssl/err.h>
+#include <openssl/evp.h>
 #include <openssl/ssl.h>
 #include <openssl/tls1.h>
+#include <openssl/x509.h>
+
+#if !defined(OPENSSL_VERSION_MAJOR) || OPENSSL_VERSION_MAJOR < 3 || OPENSSL_VERSION_MAJOR > 4
+#error "the TLS RSA-2048 key policy requires OpenSSL versions 3 and 4"
+#endif
 #include <ostream>
 #include <poll.h>
 #include <streambuf>
@@ -54,6 +60,8 @@
 #include <sys/un.h>
 #include <unistd.h>
 #include <zapata/base/expect.h>
+#include <zapata/base/sentry.h>
+#include <zapata/crypto/rsa.h>
 #include <zapata/exceptions/ClosedException.h>
 #include <zapata/log/log.h>
 #include <zapata/streams.h>
@@ -181,6 +189,16 @@ class basic_socketbuf : public std::basic_streambuf<Char> {
      */
     auto port() -> int&;
     /**
+     * @brief Returns the CA certificate file used to verify the TLS peer.
+     * @return Reference to the CA file path (empty when unset).
+     */
+    auto ca_file() -> std::string&;
+    /**
+     * @brief Returns the CA certificate directory used to verify the TLS peer.
+     * @return Reference to the CA directory path (empty when unset).
+     */
+    auto ca_dir() -> std::string&;
+    /**
      * @brief Returns the socket protocol.
      * @return Protocol type (IPPROTO_TCP, IPPROTO_UDP, UNIXPROTO_RAW).
      */
@@ -218,6 +236,8 @@ class basic_socketbuf : public std::basic_streambuf<Char> {
     std::unique_ptr<zpt::sockaddr_t> __peer{ nullptr };
     std::string __host;
     int __port{ INVALID_PORT };
+    std::string __ca_file;
+    std::string __ca_dir;
     short __protocol{ INVALID_PROTOCOL };
     SSL* __sslstream{ nullptr };
     SSL_CTX* __context{ nullptr };
@@ -292,9 +312,16 @@ class basic_socketstream : public std::basic_iostream<Char> {
      * @param _port Port number.
      * @param _ssl Whether to use SSL/TLS.
      * @param _protocol Socket protocol (IPPROTO_TCP or IPPROTO_UDP).
+     * @param _ca_file Optional CA certificate file for TLS peer verification.
+     * @param _ca_dir Optional CA certificate directory for TLS peer verification.
      * @return void (constructors implicitly initialize the object).
      */
-    basic_socketstream(std::string const& _host, std::uint16_t _port, bool _ssl, short _protocol);
+    basic_socketstream(std::string const& _host,
+                       std::uint16_t _port,
+                       bool _ssl,
+                       short _protocol,
+                       std::string const& _ca_file = {},
+                       std::string const& _ca_dir = {});
     /**
      * @brief Creates a UDP client socket.
      * @param _ssl Whether to use SSL/TLS.
@@ -419,12 +446,16 @@ class basic_socketstream : public std::basic_iostream<Char> {
      * @param _port Port number.
      * @param _ssl Whether to use SSL/TLS.
      * @param _protocol IPPROTO_TCP or IPPROTO_UDP.
+     * @param _ca_file Optional CA certificate file for TLS peer verification.
+     * @param _ca_dir Optional CA certificate directory for TLS peer verification.
      * @return True on success.
      */
     auto open(std::string const& _host,
               std::uint16_t _port,
               bool _ssl = false,
-              short _protocol = IPPROTO_TCP) -> bool;
+              short _protocol = IPPROTO_TCP,
+              std::string const& _ca_file = {},
+              std::string const& _ca_dir = {}) -> bool;
     /**
      * @brief Opens a Unix domain socket connection.
      * @param _path Filesystem path to the socket.
@@ -770,6 +801,16 @@ auto zpt::basic_socketbuf<Char>::port() -> int& {
 }
 
 template<typename Char>
+auto zpt::basic_socketbuf<Char>::ca_file() -> std::string& {
+    return this->__ca_file;
+}
+
+template<typename Char>
+auto zpt::basic_socketbuf<Char>::ca_dir() -> std::string& {
+    return this->__ca_dir;
+}
+
+template<typename Char>
 auto zpt::basic_socketbuf<Char>::protocol() -> short {
     return this->__protocol;
 }
@@ -976,7 +1017,7 @@ template<typename Char>
 auto zpt::basic_socketbuf<Char>::report_error() -> void {
     this->__error_code = errno;
     this->__error_string = std::string(std::strerror(errno));
-    throw zpt::ClosedException(this->__error_string);
+    throw_with_line_nr(zpt::ClosedException, this->__error_string);
 }
 
 template<typename Char>
@@ -986,7 +1027,7 @@ auto zpt::basic_socketbuf<Char>::report_ssl_error() -> void {
     this->__error_code = ERR_get_error();
     this->__error_string = zpt::ssl_error_print(this->__error_code);
     zlog(this->__error_string, zpt::error);
-    throw zpt::ClosedException(this->__error_string);
+    throw_with_line_nr(zpt::ClosedException, this->__error_string);
 }
 
 template<typename Char>
@@ -1016,10 +1057,12 @@ template<typename Char>
 zpt::basic_socketstream<Char>::basic_socketstream(std::string const& _host,
                                                   std::uint16_t _port,
                                                   bool _ssl,
-                                                  short _protocol)
+                                                  short _protocol,
+                                                  std::string const& _ca_file,
+                                                  std::string const& _ca_dir)
   : __stream_type(&__buf)
   , __is_error(false) {
-    this->open(_host, _port, _ssl, _protocol);
+    this->open(_host, _port, _ssl, _protocol, _ca_file, _ca_dir);
 }
 
 template<typename Char>
@@ -1187,10 +1230,14 @@ template<typename Char>
 auto zpt::basic_socketstream<Char>::open(std::string const& _host,
                                          std::uint16_t _port,
                                          bool _ssl,
-                                         short _protocol) -> bool {
+                                         short _protocol,
+                                         std::string const& _ca_file,
+                                         std::string const& _ca_dir) -> bool {
     if (this->is_open()) { this->close(); }
     this->__buf.host() = _host;
     this->__buf.port() = _port;
+    this->__buf.ca_file() = _ca_file;
+    this->__buf.ca_dir() = _ca_dir;
     this->__buf.set_protocol(_protocol);
     this->__buf.ssl() = _ssl;
 
@@ -1305,12 +1352,43 @@ auto zpt::basic_socketstream<Char>::open_ssl() -> bool {
         SSL_CTX* _context = SSL_CTX_new(SSLv23_method());
         if (_context == nullptr) { this->report_ssl_error(); }
         else {
+            SSL_CTX_set_verify(_context, SSL_VERIFY_PEER, nullptr);
+            if (!this->__buf.ca_file().empty() || !this->__buf.ca_dir().empty()) {
+                expect(SSL_CTX_load_verify_locations(
+                         _context,
+                         this->__buf.ca_file().empty() ? nullptr : this->__buf.ca_file().data(),
+                         this->__buf.ca_dir().empty() ? nullptr : this->__buf.ca_dir().data()) == 1,
+                       "unable to load the TLS trust anchors '" << this->__buf.ca_file() << "' / '"
+                                                                << this->__buf.ca_dir()
+                                                                << "': " << zpt::ssl_error_print());
+            }
+            else {
+                expect(SSL_CTX_set_default_verify_paths(_context) == 1,
+                       "no TLS trust anchors configured and the system trust store is "
+                       "unavailable: "
+                         << zpt::ssl_error_print());
+            }
+            SSL_CTX_set_security_level(_context, 2);
+            SSL_CTX_set_min_proto_version(_context, TLS1_2_VERSION);
             this->assign(_sd, _context);
             SSL_set_tlsext_host_name(this->__buf.get_ssl(), this->__buf.host().data());
             auto _connected = SSL_connect(this->__buf.get_ssl());
             expect(_connected > 0,
-                   "error while accepting new connection: "
-                     << zpt::ssl_error_print(this->__buf.get_ssl(), _connected));
+                   "error while connecting to " << this->__buf.host() << ":" << this->__buf.port()
+                                                 << ": "
+                                                 << zpt::ssl_error_print(this->__buf.get_ssl(),
+                                                                         _connected)
+                                                 << " verify: "
+                                                 << X509_verify_cert_error_string(
+                                                      SSL_get_verify_result(
+                                                        this->__buf.get_ssl())));
+            auto* _peer = SSL_get1_peer_certificate(this->__buf.get_ssl());
+            expect(_peer != nullptr, "the TLS peer presented no certificate");
+            zpt::sentry _peer_guard{ [_peer]() { X509_free(_peer); } };
+            expect(zpt::crypto::is_strong_key(X509_get0_pubkey(_peer)),
+                   "the TLS peer certificate key must be RSA-" << zpt::crypto::rsa_key_bits
+                                                               << " or larger, or EC P-256 or "
+                                                                  "larger");
 
             struct timeval _rto_on{ .tv_sec = 0, .tv_usec = 500 };
             ::setsockopt(
@@ -1337,7 +1415,7 @@ auto zpt::basic_socketstream<Char>::report_error() -> void {
     this->__buf.error_code() = errno;
     this->__buf.error_string() =
       std::format("{}: {}", std::strerror(errno), static_cast<std::string>(*this));
-    throw zpt::ClosedException(this->__buf.error_string());
+    throw_with_line_nr(zpt::ClosedException, this->__buf.error_string());
 }
 
 template<typename Char>
@@ -1346,7 +1424,7 @@ auto zpt::basic_socketstream<Char>::report_ssl_error() -> void {
     this->__is_error = true;
     this->__buf.error_code() = ERR_get_error();
     this->__buf.error_string() = zpt::ssl_error_print(this->__buf.error_code());
-    throw zpt::ClosedException(this->__buf.error_string());
+    throw_with_line_nr(zpt::ClosedException, this->__buf.error_string());
 }
 
 template<typename Char>
@@ -1445,7 +1523,7 @@ auto zpt::basic_serversocketstream<Char>::bind(std::string const& _address, std:
         ::shutdown(this->__sockfd, SHUT_RDWR);
         ::close(this->__sockfd);
         this->__sockfd = INVALID_FD;
-        throw zpt::ClosedException(std::strerror(errno));
+        throw_with_line_nr(zpt::ClosedException, std::strerror(errno));
     }
 
     struct sockaddr_in _serv_addr;
@@ -1464,7 +1542,7 @@ auto zpt::basic_serversocketstream<Char>::bind(std::string const& _address, std:
         ::shutdown(this->__sockfd, SHUT_RDWR);
         ::close(this->__sockfd);
         this->__sockfd = INVALID_FD;
-        throw zpt::ClosedException(std::strerror(errno));
+        throw_with_line_nr(zpt::ClosedException, std::strerror(errno));
     }
     ::listen(this->__sockfd, 100);
     return true;
@@ -1486,7 +1564,7 @@ auto zpt::basic_serversocketstream<Char>::bind(std::string const& _path) -> bool
         ::shutdown(this->__sockfd, SHUT_RDWR);
         ::close(this->__sockfd);
         this->__sockfd = INVALID_FD;
-        throw zpt::ClosedException(std::strerror(errno));
+        throw_with_line_nr(zpt::ClosedException, std::strerror(errno));
     }
     ::listen(this->__sockfd, 100);
     return true;
@@ -1503,7 +1581,8 @@ auto zpt::basic_serversocketstream<Char>::accept() -> zpt::stream {
               ::accept(this->__sockfd, reinterpret_cast<zpt::sockaddr_t*>(&_cli_addr), &_clilen);
 
             if (this->__sockfd == INVALID_FD) {
-                throw zpt::ClosedException("server socket file descriptor has been closed");
+                throw_with_line_nr(zpt::ClosedException,
+                                   "server socket file descriptor has been closed");
             }
 
             expect(_newsockfd > 0,
@@ -1524,7 +1603,8 @@ auto zpt::basic_serversocketstream<Char>::accept() -> zpt::stream {
             auto _newsockfd = ::accept(this->__sockfd, nullptr, nullptr);
 
             if (this->__sockfd == INVALID_FD) {
-                throw zpt::ClosedException("server socket file descriptor has been closed");
+                throw_with_line_nr(zpt::ClosedException,
+                                   "server socket file descriptor has been closed");
             }
 
             expect(_newsockfd > 0, "error while accepting new connection");
@@ -1556,6 +1636,11 @@ zpt::basic_ssl_serversocketstream<Char>::basic_ssl_serversocketstream(std::strin
            "unable to load the SSL private key '" << _key_file << "': " << zpt::ssl_error_print());
     expect(SSL_CTX_check_private_key(this->__context) == 1,
            "the SSL private key '" << _key_file << "' does not match the certificate");
+    auto* _pkey = SSL_CTX_get0_privatekey(this->__context);
+    expect(zpt::crypto::is_strong_key(_pkey),
+           "the SSL private key '" << _key_file << "' must be an RSA-"
+                                   << zpt::crypto::rsa_key_bits
+                                   << " or larger, or EC P-256 or larger key");
 }
 
 template<typename Char>
@@ -1580,7 +1665,7 @@ auto zpt::basic_ssl_serversocketstream<Char>::accept() -> zpt::stream {
       ::accept(this->__sockfd, reinterpret_cast<zpt::sockaddr_t*>(&_cli_addr), &_clilen);
 
     if (this->__sockfd == INVALID_FD) {
-        throw zpt::ClosedException("server socket file descriptor has been closed");
+        throw_with_line_nr(zpt::ClosedException, "server socket file descriptor has been closed");
     }
     expect(_newsockfd > 0,
            "error while accepting new connection: " << std::string(std::strerror(errno)));

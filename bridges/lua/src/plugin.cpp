@@ -54,18 +54,16 @@ class execute_after_boot : public zpt::system_event {
 };
 
 /**
- * @brief Plugin load callback: configures the Lua bridge and registers the `zpt` module.
+ * @brief Plugin load callback: configures the Lua bridge.
  * @param _plugin The plugin instance providing configuration.
  *
- * Sets bridge options, registers the `zpt` module bindings, loads optional
- * external modules, and registers the post-boot execution handler if configured.
+ * Sets bridge options, loads optional external modules, and registers the
+ * post-boot execution handler if configured. The core `zpt` module bindings
+ * are registered by the base bindings plugin instead.
  */
 extern "C" auto _zpt_load_(zpt::plugin& _plugin) -> void {
     auto& _bridge = zpt::LUA_BRIDGE();
     _bridge.set_options(_plugin.config());
-
-    _bridge //
-      .add_module(zpt::lua::register_bindings, { "module", "zpt" });
 
     if (_bridge.options()("modules")->is_array()) {
         for (auto&& [_, __, _module] : _bridge.options()("modules")) {

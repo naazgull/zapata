@@ -24,18 +24,6 @@
 #include <zapata/prolog.h>
 #include <zapata/startup.h>
 
-namespace {
-/**
- * @brief Loads the dynamic Prolog bindings library (libzapata_bridge_prolog_bindings).
- * @return void (global Prolog bridge initialized with external library).
- */
-auto register_bindings() -> void {
-    auto& _bridge = zpt::PROLOG_BRIDGE();
-    _bridge.call(zpt::prolog::term{ std::format(
-      "use_foreign_library(\"{}/lib/libzapata_bridge_prolog_bindings\")", ZPT_INSTALL_PREFIX) });
-}
-} // namespace
-
 /**
  * @brief System event handler that executes configured Prolog goals after boot.
  *
@@ -62,19 +50,17 @@ class execute_after_boot : public zpt::system_event {
 };
 
 /**
- * @brief Plugin load callback: initializes the Prolog bridge and registers the `zpt` module.
+ * @brief Plugin load callback: initializes the Prolog bridge.
  * @param _plugin The plugin instance providing configuration.
  *
- * Initializes the Prolog bridge with command-line options, sets bridge configuration,
- * registers the `zpt` module bindings, loads optional external modules, and registers
- * the post-boot execution handler if configured.
+ * Initializes the Prolog bridge with command-line options, sets bridge
+ * configuration, loads optional external modules, and registers the post-boot
+ * execution handler if configured. The core `zpt` predicate bindings are
+ * registered by the base bindings plugin instead.
  */
 extern "C" auto _zpt_load_(zpt::plugin& _plugin) -> void {
     auto& _bridge = zpt::PROLOG_BRIDGE(zpt::GLOBAL_CONFIG()("self")("cmd")->string());
     _bridge.set_options(_plugin.config());
-
-    _bridge //
-      .add_module(::register_bindings, { "module", "zpt" });
 
     if (_bridge.options()("modules")->is_array()) {
         for (auto&& [_, __, _module] : _bridge.options()("modules")) {

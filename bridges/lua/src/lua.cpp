@@ -63,7 +63,7 @@ auto zpt::lua::bridge::setup_module(zpt::json _conf, callback_type _callback, bo
     expect(_conf("module")->is_string(), "Lua: module name must be provided");
     _callback(this->__underlying);
     if (_persist) {
-        zlog("Lua: loading builtin module " << _conf("module"), zpt::info);
+        zlog("Lua: loading builtin module " << _conf("module"), zpt::trace);
         this->__builtin_to_load.insert(
           std::make_pair(_conf("module")->string(), std::make_tuple(_callback, _conf)));
     }
@@ -272,7 +272,7 @@ zpt::lua::bridge::bridge(bridge const& _rhs)
 auto zpt::lua::bridge::execute() -> zpt::lua::bridge::object_type {
     expect(lua_isfunction(this->__underlying, 1), "Lua: there is no callable item in the stack");
     if (lua_pcall(this->__underlying, lua_gettop(this->__underlying) - 1, LUA_MULTRET, 0)) {
-        throw zpt::InterruptedException{ lua_tostring(this->__underlying, -1) };
+        throw_with_line_nr(zpt::InterruptedException, lua_tostring(this->__underlying, -1));
     }
     return this->__underlying;
 }
