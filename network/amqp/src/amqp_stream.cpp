@@ -39,6 +39,7 @@
 #include <unistd.h>
 #include <zapata/net/transport/amqp.h>
 #include <zapata/startup/startup.h>
+#include <zapata/uri.h>
 
 zpt::amqp_stream::amqp_stream(zpt::json _config)
   : zpt::basic_stream{ "amqp" }
@@ -187,7 +188,14 @@ auto zpt::amqp_stream::publish(zpt::message _payload) -> zpt::amqp_stream& {
     _queue_oss << std::flush;
     auto _topic = _queue_oss.str();
 
-    zlog("Sending message to topic " << _topic, zpt::trace);
+    zlog("Sent message via '" << this->uri()
+                              << "': " << zpt::ontology::to_str(_payload->performative()) << " "
+                              << zpt::uri::to_string(_payload->uri()) << " -> "
+                              << (_payload->performative() == zpt::Reply
+                                    ? std::to_string(_payload->status()) + " "
+                                    : "")
+                              << _payload->body(),
+         zpt::trace);
 
     std::ostringstream _oss;
     _payload->to_stream(_oss);
@@ -403,6 +411,14 @@ auto zpt::amqp_stream::on_delivery(pn_event_t* _event) -> void {
               zpt::json::parse_json_str(std::string{ _payload.start, _payload.size }));
             _message->header("Content-Type", "application/json");
             this->__buffer.push_back(_message);
+            zlog("Received message via '"
+                   << this->uri() << "': " << zpt::ontology::to_str(_message->performative()) << " "
+                   << zpt::uri::to_string(_message->uri()) << " -> "
+                   << (_message->performative() == zpt::Reply
+                         ? std::to_string(_message->status()) + " "
+                         : "")
+                   << _message->body(),
+                 zpt::trace);
         }
         pn_message_free(_msg);
     }

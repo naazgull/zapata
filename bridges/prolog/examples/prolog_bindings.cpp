@@ -55,7 +55,7 @@ auto check(zpt::prolog::bridge& _bridge,
     }
 }
 
-auto main(int _argc, char** _argv) -> int {
+auto main(int, char** _argv) -> int {
     zpt::register_connector("sqlite", zpt::make_connection<zpt::storage::sqlite::connection>);
 
     auto& _bridge = zpt::PROLOG_BRIDGE(std::string{ _argv[0] });

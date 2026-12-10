@@ -366,38 +366,44 @@ auto zpt::events::process::authorized() const -> bool { return true; }
 
 auto zpt::events::process::catch_error(std::exception const& _e, zpt::events::dispatcher::ptr)
   -> bool {
+    if (this->__received->headers()("X-Reply") == "discard") { return false; }
     auto _reply = ::report_error(_e, this->__stream, this->__polling);
     if (_reply != nullptr) {
         this
           ->__to_send //
           ->status(_reply->status())
           .body() = _reply->body();
+        return true;
     }
-    return true;
+    return false;
 }
 
 auto zpt::events::process::catch_error(std::bad_alloc const& _e, zpt::events::dispatcher::ptr)
   -> bool {
+    if (this->__received->headers()("X-Reply") == "discard") { return false; }
     auto _reply = ::report_error(_e, this->__stream, this->__polling);
     if (_reply != nullptr) {
         this
           ->__to_send //
           ->status(_reply->status())
           .body() = _reply->body();
+        return true;
     }
-    return true;
+    return false;
 }
 
 auto zpt::events::process::catch_error(zpt::failed_expectation const& _e,
                                        zpt::events::dispatcher::ptr) -> bool {
+    if (this->__received->headers()("X-Reply") == "discard") { return false; }
     auto _reply = ::report_error(_e, this->__stream, this->__polling);
     if (_reply != nullptr) {
         this
           ->__to_send //
           ->status(_reply->status())
           .body() = _reply->body();
+        return true;
     }
-    return true;
+    return false;
 }
 
 zpt::transports::engine::engine(zpt::json _config)
