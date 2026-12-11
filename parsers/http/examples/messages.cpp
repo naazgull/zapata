@@ -30,7 +30,10 @@
  * message - no more, no less).
  */
 
+#include <filesystem>
+#include <fstream>
 #include <iostream>
+#include <sstream>
 #include <zapata/http.h>
 
 namespace {
@@ -165,6 +168,44 @@ auto test_consecutive_messages_on_one_stream() -> void {
 
     check(remaining(_iss).empty(), "consecutive: nothing left after both messages");
 }
+
+auto test_attach_file_as_body() -> void {
+    auto _tmp = std::filesystem::temp_directory_path() / "zapata_http_attachment_example.bin";
+    std::string _payload;
+    {
+        std::ofstream _ofs(_tmp, std::ios::binary);
+        _payload = "binary\x00payload\x01\xff";
+        _ofs << _payload;
+    }
+
+    auto _req = zpt::make_message<zpt::http::basic_request>();
+    _req //
+      ->performative(zpt::Post)
+      .uri("/upload")
+      .header("Content-Type", "application/octet-stream")
+      .header("Content-Disposition", "attachment; filepath=" + _tmp.string());
+
+    std::ostringstream _oss;
+    _oss << _req;
+    auto const _out = _oss.str();
+
+    check(_out.rfind("POST /upload HTTP/1.1\r\n", 0) == 0,
+          "attach_file: request line is POST /upload HTTP/1.1");
+    check(_out.find("Content-Type: application/octet-stream\r\n") != std::string::npos,
+          "attach_file: Content-Type header is emitted");
+    check(_out.find("Content-Disposition: "
+                    "attachment; filename=zapata_http_attachment_example.bin\r\n") !=
+            std::string::npos,
+          "attach_file: Content-Disposition is rewritten with the filename");
+    check(_out.find("Content-Length: " + std::to_string(_payload.length()) + "\r\n") !=
+            std::string::npos,
+          "attach_file: Content-Length matches the file size");
+    auto const _sep = _out.find("\r\n\r\n");
+    check(_sep != std::string::npos && _out.substr(_sep + 4) == _payload,
+          "attach_file: the file bytes follow the headers as the body");
+
+    std::filesystem::remove(_tmp);
+}
 } // namespace
 
 auto main() -> int {
@@ -174,6 +215,7 @@ auto main() -> int {
     test_chunked_reply();
     test_no_body_reply_at_stream_eof();
     test_consecutive_messages_on_one_stream();
+    test_attach_file_as_body();
 
     if (failures == 0) {
         std::cout << "All HTTP parser smoke tests passed." << std::endl;
