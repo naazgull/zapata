@@ -166,10 +166,8 @@ auto zpt::events::receive::check_upgrade(zpt::message _received,
 
             auto _metadata = _received->clone();
             _metadata //
-              ->headers()
-              ->object()
-              ->pop("Connection")
-              .pop("Upgrade");
+              ->header("Connection", "")
+              .header("Upgrade", "");
             this->__stream->metadata(std::make_any<zpt::message>(_metadata));
             this->__polling->upgrade(this->__stream, _value);
 

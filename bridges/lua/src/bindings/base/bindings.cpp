@@ -60,8 +60,9 @@ auto zpt::lua::bindings::send_request(lua_State* _state) -> int {
     auto _request = _transport->make_request();
     _request //
       ->performative(zpt::ontology::from_str(_args("performative")->string()))
-      .uri(_args("uri"))
-      .headers() = _args("headers");
+      .uri(_args("uri"));
+
+    for (auto&& [_, _name, _value] : _args("headers")) { _request->header(_name, _value); }
 
     if (_args("body")->ok()) { _request->body() = _args("body"); }
 

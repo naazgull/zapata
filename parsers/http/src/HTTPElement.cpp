@@ -56,8 +56,6 @@ auto zpt::http::basic_message::parameters() const -> zpt::json const {
     return this->__underlying("uri")("params");
 }
 
-auto zpt::http::basic_message::headers() -> zpt::json& { return this->__underlying["headers"]; }
-
 auto zpt::http::basic_message::headers() const -> zpt::json const {
     return this->__underlying("headers");
 }
@@ -120,7 +118,8 @@ auto zpt::http::basic_message::body(std::string const& _body) -> zpt::basic_mess
 
 auto zpt::http::basic_message::header(std::string const& _name, std::string const& _value)
   -> zpt::basic_message& {
-    this->__underlying["headers"][zpt::r_prettify_header_name(_name)] = _value;
+    if (_value.empty()) { this->__underlying["headers"]->object()->pop(_name); }
+    else { this->__underlying["headers"][zpt::r_prettify_header_name(_name)] = _value; }
     return (*this);
 }
 

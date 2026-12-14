@@ -663,6 +663,8 @@ class basic_message : public zpt::basic_message {
      * @return void (destructors implicitly clean up the object). */
     virtual ~basic_message() = default;
 
+    using zpt::basic_message::operator=;
+
     /** @brief Converts this message to zpt::json.
      * @return A zpt::json instance with the representation of the message. */
     virtual operator zpt::json() override;
@@ -690,9 +692,6 @@ class basic_message : public zpt::basic_message {
     /** @brief Returns query parameters.
      * @return Query parameters as JSON object. */
     virtual auto parameters() const -> zpt::json const override;
-    /** @brief Returns reference to headers object.
-     * @return Reference to the headers JSON object. */
-    virtual auto headers() -> zpt::json& override;
     /** @brief Returns headers (const).
      * @return Const reference to the headers JSON object. */
     virtual auto headers() const -> zpt::json const override;
@@ -781,6 +780,8 @@ class basic_request : public zpt::http::basic_message {
      * @return void (destructors implicitly clean up the object). */
     virtual ~basic_request();
 
+    using zpt::basic_message::operator=;
+
     /** @brief Retrieves a clone of this message.
      * @return Cloned HTTP request message. */
     virtual auto clone() const -> zpt::message override;
@@ -826,6 +827,8 @@ class basic_reply : public zpt::http::basic_message {
     /** @brief Destroys the HTTP response.
      * @return void (destructors implicitly clean up the object). */
     virtual ~basic_reply();
+
+    using zpt::basic_message::operator=;
 
     /** @brief Retrieves a clone of this message.
      * @return Cloned HTTP response message. */

@@ -53,6 +53,8 @@ class ws_message : public json_message {
      * @return void (destructors implicitly clean up the object) */
     virtual ~ws_message() = default;
 
+    using zpt::basic_message::operator=;
+
     /** @brief Serializes message to output stream as JSON framed for WebSocket protocol.
      * Wraps JSON content in WebSocket text frame format (opcode 1 for text).
      * @param _out Output stream to write the framed message to

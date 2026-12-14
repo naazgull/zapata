@@ -51,6 +51,20 @@ int main() {
     // Root path
     check_roundtrip("/", "root path");
 
+    // No scheme
+    check_roundtrip("//192.168.50.13:8080/oauth2/authorize", "no scheme");
+
+    // Schemeless authority
+    check_roundtrip("//na.zgul.me/oauth2/authorize", "schemeless authority with path");
+    check_roundtrip("//pf@na.zgul.me:8081/2.0/users/me?a=2&b=3#frag",
+                    "schemeless authority with user info, params and anchor");
+    check_roundtrip("//na.zgul.me", "schemeless authority only");
+
+    // Single-slash paths without scheme
+    check_roundtrip("/oauth2/authorize", "absolute path without scheme");
+    check_roundtrip("/?a=1", "params after root slash");
+    check_roundtrip("/#frag", "anchor after root slash");
+
     // Host with port
     check_roundtrip("localhost:8080", "host with port");
 
