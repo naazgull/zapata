@@ -90,7 +90,7 @@ static auto send_request(term_t _request_pl /*+*/, term_t _reply_pl /*-*/) -> fo
         while (_context->state() <= zpt::CALL_STATE_SENT) {
             auto _lap = std::chrono::duration_cast<std::chrono::seconds>(
                           std::chrono::steady_clock::now().time_since_epoch())
-                        .count();
+                          .count();
             if (_lap - _start > _timeout) {
                 auto _reply = zpt::prolog::to_object({ "status", 408 });
                 return PL_unify_term(_reply_pl, PL_TERM, *_reply);

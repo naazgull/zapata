@@ -29,6 +29,7 @@
 
 #include <iostream>
 #include <zapata/config/config.h>
+#include <zapata/crypto/pqc.h>
 #include <zapata/keystore.h>
 
 int main() {
@@ -57,6 +58,28 @@ int main() {
     std::cout << "has(db/main) = " << std::boolalpha << _store.has("db/main") << "\n";
     _store.remove("db/main");
     std::cout << "has(db/main) after remove = " << _store.has("db/main") << "\n";
+
+    // Post-quantum key lifecycle: generate, store the private half, use, rotate.
+    auto _kem_pair = zpt::keystore::make_key_pair(zpt::keystore::key_role::kem);
+    std::cout << "generated " << _kem_pair("algorithm") << " key pair\n";
+    _store.create("pq/kem", _kem_pair("private")->string(), zpt::json{ "role", "kem" });
+
+    auto _peer_kem = zpt::crypto::MLKEM<>::from_public(_kem_pair("public")->string());
+    auto [_ciphertext, _secret] = _peer_kem.encapsulate();
+    auto _owner_kem = zpt::crypto::MLKEM<>::from_private(_store.get("pq/kem")("secret")->string());
+    std::cout << "decapsulated shared secret matches = " << std::boolalpha
+              << (_owner_kem.decapsulate(_ciphertext) == _secret) << "\n";
+
+    auto _dsa_pair = zpt::keystore::make_key_pair(zpt::keystore::key_role::signature);
+    auto _signer = zpt::crypto::MLDSA<>::from_private(_dsa_pair("private")->string());
+    auto _verifier = zpt::crypto::MLDSA<>::from_public(_dsa_pair("public")->string());
+    auto _signature = _signer.sign("release artifact");
+    std::cout << "signature verifies = " << _verifier.verify("release artifact", _signature)
+              << "\n";
+
+    auto _rotated = zpt::keystore::make_key_pair(zpt::keystore::key_role::kem);
+    _store.rotate("pq/kem", _rotated("private")->string());
+    std::cout << "rotated pq/kem to a fresh " << _rotated("algorithm") << " pair\n";
 
     return 0;
 }

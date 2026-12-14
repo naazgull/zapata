@@ -84,7 +84,8 @@ auto collection_modify(lua_State* _state) -> int;
  * @param _state The Lua state.
  * @return The number of results pushed onto the stack (the action). */
 auto collection_remove(lua_State* _state) -> int;
-/** @brief Creates a replace action on the collection at slot 1 for the id and document at slots 2-3.
+/** @brief Creates a replace action on the collection at slot 1 for the id and document at slots
+ * 2-3.
  * @param _state The Lua state.
  * @return The number of results pushed onto the stack (the action). */
 auto collection_replace(lua_State* _state) -> int;
@@ -109,7 +110,8 @@ auto action_modify(lua_State* _state) -> int;
  * @param _state The Lua state.
  * @return The number of results pushed onto the stack. */
 auto action_remove(lua_State* _state) -> int;
-/** @brief Sets the replacement id and document (slots 2-3) on the action at slot 1; returns the action.
+/** @brief Sets the replacement id and document (slots 2-3) on the action at slot 1; returns the
+ * action.
  * @param _state The Lua state.
  * @return The number of results pushed onto the stack. */
 auto action_replace(lua_State* _state) -> int;

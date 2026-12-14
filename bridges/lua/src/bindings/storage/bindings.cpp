@@ -32,23 +32,22 @@ constexpr auto _collection_metatable = "zpt.storage.collection";
 constexpr auto _action_metatable = "zpt.storage.action";
 constexpr auto _result_metatable = "zpt.storage.result";
 
-template <typename Handle>
+template<typename Handle>
 auto push_handle(lua_State* _state, Handle _handle, char const* _metatable) -> void {
-    auto* _slot =
-      static_cast<std::shared_ptr<Handle>*>(lua_newuserdata(_state, sizeof(std::shared_ptr<Handle>)));
+    auto* _slot = static_cast<std::shared_ptr<Handle>*>(
+      lua_newuserdata(_state, sizeof(std::shared_ptr<Handle>)));
     new (_slot) std::shared_ptr<Handle>(std::make_shared<Handle>(std::move(_handle)));
     luaL_setmetatable(_state, _metatable);
 }
 
-template <typename Handle>
-auto get_handle(lua_State* _state, int _index, char const* _metatable)
-  -> std::shared_ptr<Handle>& {
+template<typename Handle>
+auto get_handle(lua_State* _state, int _index, char const* _metatable) -> std::shared_ptr<Handle>& {
     auto* _slot =
       static_cast<std::shared_ptr<Handle>*>(luaL_checkudata(_state, _index, _metatable));
     return *_slot;
 }
 
-template <typename Handle>
+template<typename Handle>
 auto release_handle(lua_State* _state) -> int {
     auto* _slot = static_cast<std::shared_ptr<Handle>*>(lua_touserdata(_state, 1));
     if (_slot != nullptr) { _slot->~shared_ptr(); }
@@ -142,15 +141,13 @@ auto zpt::lua::bindings::storage::connect(lua_State* _state) -> int {
 }
 
 auto zpt::lua::bindings::storage::connection_session(lua_State* _state) -> int {
-    auto& _connection =
-      ::get_handle<zpt::storage::connection>(_state, 1, ::_connection_metatable);
+    auto& _connection = ::get_handle<zpt::storage::connection>(_state, 1, ::_connection_metatable);
     ::push_handle(_state, (*_connection)->session(), ::_session_metatable);
     return 1;
 }
 
 auto zpt::lua::bindings::storage::connection_close(lua_State* _state) -> int {
-    auto& _connection =
-      ::get_handle<zpt::storage::connection>(_state, 1, ::_connection_metatable);
+    auto& _connection = ::get_handle<zpt::storage::connection>(_state, 1, ::_connection_metatable);
     (*_connection)->close();
     lua_pushboolean(_state, 1);
     return 1;
@@ -226,29 +223,25 @@ auto zpt::lua::bindings::storage::database_restore(lua_State* _state) -> int {
 }
 
 auto zpt::lua::bindings::storage::collection_add(lua_State* _state) -> int {
-    auto& _collection =
-      ::get_handle<zpt::storage::collection>(_state, 1, ::_collection_metatable);
+    auto& _collection = ::get_handle<zpt::storage::collection>(_state, 1, ::_collection_metatable);
     ::push_handle(_state, (*_collection)->add(::to_json_arg(_state, 2)), ::_action_metatable);
     return 1;
 }
 
 auto zpt::lua::bindings::storage::collection_modify(lua_State* _state) -> int {
-    auto& _collection =
-      ::get_handle<zpt::storage::collection>(_state, 1, ::_collection_metatable);
+    auto& _collection = ::get_handle<zpt::storage::collection>(_state, 1, ::_collection_metatable);
     ::push_handle(_state, (*_collection)->modify(::to_json_arg(_state, 2)), ::_action_metatable);
     return 1;
 }
 
 auto zpt::lua::bindings::storage::collection_remove(lua_State* _state) -> int {
-    auto& _collection =
-      ::get_handle<zpt::storage::collection>(_state, 1, ::_collection_metatable);
+    auto& _collection = ::get_handle<zpt::storage::collection>(_state, 1, ::_collection_metatable);
     ::push_handle(_state, (*_collection)->remove(::to_json_arg(_state, 2)), ::_action_metatable);
     return 1;
 }
 
 auto zpt::lua::bindings::storage::collection_replace(lua_State* _state) -> int {
-    auto& _collection =
-      ::get_handle<zpt::storage::collection>(_state, 1, ::_collection_metatable);
+    auto& _collection = ::get_handle<zpt::storage::collection>(_state, 1, ::_collection_metatable);
     auto _id = std::string{ luaL_checkstring(_state, 2) };
     ::push_handle(
       _state, (*_collection)->replace(_id, ::to_json_arg(_state, 3)), ::_action_metatable);
@@ -256,17 +249,15 @@ auto zpt::lua::bindings::storage::collection_replace(lua_State* _state) -> int {
 }
 
 auto zpt::lua::bindings::storage::collection_find(lua_State* _state) -> int {
-    auto& _collection =
-      ::get_handle<zpt::storage::collection>(_state, 1, ::_collection_metatable);
+    auto& _collection = ::get_handle<zpt::storage::collection>(_state, 1, ::_collection_metatable);
     ::push_handle(_state, (*_collection)->find(::to_json_arg(_state, 2)), ::_action_metatable);
     return 1;
 }
 
 auto zpt::lua::bindings::storage::collection_count(lua_State* _state) -> int {
-    auto& _collection =
-      ::get_handle<zpt::storage::collection>(_state, 1, ::_collection_metatable);
-    auto _search = lua_gettop(_state) > 1 && lua_isnil(_state, 2) == 0 ? ::to_json_arg(_state, 2)
-                                                                       : json_null;
+    auto& _collection = ::get_handle<zpt::storage::collection>(_state, 1, ::_collection_metatable);
+    auto _search =
+      lua_gettop(_state) > 1 && lua_isnil(_state, 2) == 0 ? ::to_json_arg(_state, 2) : json_null;
     lua_pushinteger(_state, static_cast<lua_Integer>((*_collection)->count(_search)));
     return 1;
 }

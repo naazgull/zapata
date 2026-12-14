@@ -61,7 +61,8 @@ auto stringify(term_t _in_pl /*+*/, term_t _out_pl /*-*/) -> foreign_t {
     expect(PL_term_type(_out_pl) == PL_VARIABLE,
            "`zpt_functional_stringify`'s second parameter must be a variable");
     auto _function = ::json_of(_in_pl);
-    expect(_function->is_object(), "`zpt_functional_stringify`'s first parameter must be a compound");
+    expect(_function->is_object(),
+           "`zpt_functional_stringify`'s first parameter must be a compound");
     return PL_unify_string_chars(_out_pl, zpt::functional::to_string(_function).data());
 }
 } // namespace

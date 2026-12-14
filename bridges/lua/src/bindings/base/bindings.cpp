@@ -75,7 +75,7 @@ auto zpt::lua::bindings::send_request(lua_State* _state) -> int {
         while (_context->state() <= zpt::CALL_STATE_SENT) {
             auto _lap = std::chrono::duration_cast<std::chrono::seconds>(
                           std::chrono::steady_clock::now().time_since_epoch())
-                        .count();
+                          .count();
             if (_lap - _start > _timeout) {
                 _bridge.to_object({ "status", 408 }, _state);
                 return 1;

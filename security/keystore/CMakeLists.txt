@@ -23,6 +23,7 @@ target_sources(zapata-security-keystore
     ${CMAKE_CURRENT_SOURCE_DIR}/src/keystore.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/keys_store.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/key_document.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/key_pair.cpp
 )
 target_include_directories(zapata-security-keystore
   PRIVATE

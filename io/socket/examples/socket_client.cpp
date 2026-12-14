@@ -23,14 +23,14 @@ auto main(int argc, char* argv[]) -> int {
             _iss.str(std::string{ argv[2] });
             std::uint16_t _port{ 0 };
             _iss >> _port;
-            auto _csock = zpt::make_stream<zpt::socketstream>(
-              "tcp+ssl",
-              "localhost",
-              _port,
-              zpt::USE_SSL,
-              IPPROTO_TCP,
-              argc > 4 ? std::string{ argv[4] } : std::string{},
-              std::string{});
+            auto _csock =
+              zpt::make_stream<zpt::socketstream>("tcp+ssl",
+                                                  "localhost",
+                                                  _port,
+                                                  zpt::USE_SSL,
+                                                  IPPROTO_TCP,
+                                                  argc > 4 ? std::string{ argv[4] } : std::string{},
+                                                  std::string{});
             (*_csock) << std::string{ argv[3] } << std::endl << std::flush;
         }
     }

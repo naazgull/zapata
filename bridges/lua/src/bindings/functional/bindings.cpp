@@ -38,8 +38,7 @@ luaL_Reg _module_functions[] = { { "parse", zpt::lua::bindings::functional::pars
 } // namespace
 
 auto zpt::lua::bindings::functional::parse(lua_State* _state) -> int {
-    expect(lua_isstring(_state, 1) != 0,
-           "1st parameter of `zpt.functional.parse` isn't a string");
+    expect(lua_isstring(_state, 1) != 0, "1st parameter of `zpt.functional.parse` isn't a string");
     ::push_json(_state, zpt::functional::parse(std::string{ lua_tostring(_state, 1) }));
     return 1;
 }

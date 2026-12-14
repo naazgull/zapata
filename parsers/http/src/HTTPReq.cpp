@@ -63,34 +63,59 @@ auto zpt::http::basic_request::clone() const -> zpt::message {
 }
 
 auto zpt::http::basic_request::to_stream(std::ostream& _out) const -> zpt::basic_message const& {
-    auto _uri = this->__underlying("uri");
+    auto _headers = this->__underlying("headers");
+    auto const& _uri = this->__underlying("uri");
+    auto const& _type = _headers("Content-Type");
+
+    std::string _body;
+    std::filesystem::path _filepath;
+    bool _is_attached{ false };
+
+    if (_type->stringify().find("application/octet-stream") != std::string::npos) {
+        static const std::string _att_name{ "filepath=" };
+        auto _disposition = static_cast<std::string>(_headers("Content-Disposition"));
+        auto _filepath_idx = _disposition.find(_att_name);
+        expect(_filepath_idx != std::string::npos,
+               "Binary data only allowed through file upload, please, set 'Content-Disposition: "
+               "attachment; filepath=<path_to_file>");
+
+        _filepath = std::filesystem::path{ zpt::r_trim(
+          _disposition.substr(_filepath_idx + _att_name.length())) };
+        _headers["Content-Length"] = std::filesystem::file_size(_filepath);
+        _headers["Content-Disposition"] =
+          std::format("attachment; filename={}", _filepath.filename().string());
+        _is_attached = true;
+    }
+    else {
+        auto const& _content = this->__underlying("body");
+        if (_content->ok()) {
+            if (_type->stringify().find("application/json") != std::string::npos) {
+                _body.assign(_content->stringify());
+            }
+            else { _body.assign(static_cast<std::string>(_content)); }
+            _headers["Content-Length"] = _body.length();
+        }
+    }
+
     _out << this->__underlying("performative")->string() << " " << _uri("raw_path")->string()
          << zpt::uri::params::to_string(_uri);
 
-    _out << " HTTP/"
-         << (this->__underlying("headers")("X-Version")->ok()
-               ? this->__underlying("headers")("X-Version")->string()
-               : "1.1")
+    _out << " HTTP/" << (_headers("X-Version")->ok() ? _headers("X-Version")->string() : "1.1")
          << CRLF;
 
-    std::string _body{ "" };
-    if (this->__underlying("body")->ok()) {
-        if (this->__underlying("headers")("Content-Type")->stringify().find("application/json") !=
-            std::string::npos) {
-            _body.assign(static_cast<std::string>(this->__underlying("body")));
-        }
-        else { _body.assign(this->__underlying("body")->string()); }
-    }
-
-    for (auto&& [_, _name, _value] : this->__underlying("headers")) {
+    for (auto&& [_, _name, _value] : _headers) {
         _out << _name << ": " << static_cast<std::string>(_value) << CRLF;
     }
-    if (!this->__underlying("headers")("Host")->ok()) {
-        _out << "Host: " << zpt::uri::address::to_string(_uri) << CRLF;
-    }
-    _out << "Content-Length: " << _body.length() << CRLF;
+    if (!_headers("Host")->ok()) { _out << "Host: " << zpt::uri::address::to_string(_uri) << CRLF; }
+    _out << CRLF;
 
-    _out << CRLF << _body;
+    if (_is_attached) {
+        std::ifstream _ifs;
+        _ifs.open(_filepath);
+        expect(_ifs.is_open(), "Couldn't open '" << _filepath << "'");
+        _out << _ifs.rdbuf();
+    }
+    else { _out << _body; }
 
     return (*this);
 }

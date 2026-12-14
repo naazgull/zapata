@@ -51,9 +51,7 @@ auto main() -> int {
     size_t _failures{ 0 };
 
     zpt::crypto::RSA<> _rsa;
-    ::check(_rsa.bits() == zpt::crypto::rsa_key_bits,
-            "generated key pair is RSA-2048",
-            _failures);
+    ::check(_rsa.bits() == zpt::crypto::rsa_key_bits, "generated key pair is RSA-2048", _failures);
 
     auto _sealed = _rsa.seal("round trip payload");
     ::check(_rsa.open(_sealed) == "round trip payload", "OAEP seal/open round trip", _failures);

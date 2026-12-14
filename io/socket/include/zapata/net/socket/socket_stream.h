@@ -61,6 +61,7 @@
 #include <unistd.h>
 #include <zapata/base/expect.h>
 #include <zapata/base/sentry.h>
+#include <zapata/crypto/pqc.h>
 #include <zapata/crypto/rsa.h>
 #include <zapata/exceptions/ClosedException.h>
 #include <zapata/log/log.h>
@@ -1370,18 +1371,19 @@ auto zpt::basic_socketstream<Char>::open_ssl() -> bool {
             }
             SSL_CTX_set_security_level(_context, 2);
             SSL_CTX_set_min_proto_version(_context, TLS1_2_VERSION);
+#if ZPT_OPENSSL_HAS_PQC
+            expect(SSL_CTX_set1_groups_list(_context, "X25519MLKEM768:X25519:prime256v1") == 1,
+                   "unable to set the TLS key-exchange groups: " << zpt::ssl_error_print());
+#endif
             this->assign(_sd, _context);
             SSL_set_tlsext_host_name(this->__buf.get_ssl(), this->__buf.host().data());
             auto _connected = SSL_connect(this->__buf.get_ssl());
-            expect(_connected > 0,
-                   "error while connecting to " << this->__buf.host() << ":" << this->__buf.port()
-                                                 << ": "
-                                                 << zpt::ssl_error_print(this->__buf.get_ssl(),
-                                                                         _connected)
-                                                 << " verify: "
-                                                 << X509_verify_cert_error_string(
-                                                      SSL_get_verify_result(
-                                                        this->__buf.get_ssl())));
+            expect(
+              _connected > 0,
+              "error while connecting to "
+                << this->__buf.host() << ":" << this->__buf.port() << ": "
+                << zpt::ssl_error_print(this->__buf.get_ssl(), _connected) << " verify: "
+                << X509_verify_cert_error_string(SSL_get_verify_result(this->__buf.get_ssl())));
             auto* _peer = SSL_get1_peer_certificate(this->__buf.get_ssl());
             expect(_peer != nullptr, "the TLS peer presented no certificate");
             zpt::sentry _peer_guard{ [_peer]() { X509_free(_peer); } };
@@ -1389,6 +1391,13 @@ auto zpt::basic_socketstream<Char>::open_ssl() -> bool {
                    "the TLS peer certificate key must be RSA-" << zpt::crypto::rsa_key_bits
                                                                << " or larger, or EC P-256 or "
                                                                   "larger");
+#if ZPT_OPENSSL_HAS_PQC
+            zlog("TLS key-exchange group with "
+                   << this->__buf.host() << ":" << this->__buf.port() << ": "
+                   << SSL_group_to_name(this->__buf.get_ssl(),
+                                        SSL_get_negotiated_group(this->__buf.get_ssl())),
+                 zpt::trace);
+#endif
 
             struct timeval _rto_on{ .tv_sec = 0, .tv_usec = 500 };
             ::setsockopt(
@@ -1638,9 +1647,12 @@ zpt::basic_ssl_serversocketstream<Char>::basic_ssl_serversocketstream(std::strin
            "the SSL private key '" << _key_file << "' does not match the certificate");
     auto* _pkey = SSL_CTX_get0_privatekey(this->__context);
     expect(zpt::crypto::is_strong_key(_pkey),
-           "the SSL private key '" << _key_file << "' must be an RSA-"
-                                   << zpt::crypto::rsa_key_bits
+           "the SSL private key '" << _key_file << "' must be an RSA-" << zpt::crypto::rsa_key_bits
                                    << " or larger, or EC P-256 or larger key");
+#if ZPT_OPENSSL_HAS_PQC
+    expect(SSL_CTX_set1_groups_list(this->__context, "X25519MLKEM768:X25519:prime256v1") == 1,
+           "unable to set the TLS key-exchange groups: " << zpt::ssl_error_print());
+#endif
 }
 
 template<typename Char>
@@ -1684,6 +1696,11 @@ auto zpt::basic_ssl_serversocketstream<Char>::accept() -> zpt::stream {
     expect(_handshake > 0,
            "error while accepting new connection: " << zpt::ssl_error_print(_underlying.get_ssl(),
                                                                             _handshake));
+#if ZPT_OPENSSL_HAS_PQC
+    zlog("TLS key-exchange group with the accepted peer: " << SSL_group_to_name(
+           _underlying.get_ssl(), SSL_get_negotiated_group(_underlying.get_ssl())),
+         zpt::trace);
+#endif
 
     return _stream;
 }
