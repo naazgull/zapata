@@ -147,7 +147,10 @@ auto level_sgr(zpt::LogLevel _l) -> const char* {
 }
 
 auto color_on() -> bool {
-    if (std::getenv("NO_COLOR") != nullptr) { return false; }
+    if (std::getenv("NO_COLOR") != nullptr ||
+        (zpt::log_fd != &std::cout && zpt::log_fd != &std::cerr)) {
+        return false;
+    }
     return ::isatty(::fileno(stdout));
 }
 } // namespace
