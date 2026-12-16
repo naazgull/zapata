@@ -40,7 +40,7 @@ auto zpt::rest::minion_boot::operator()(zpt::events::dispatcher::ptr _dispatcher
 #ifndef PROPAGATE_EXCEPTION
         }
         catch (std::exception const& _e) {
-            zlog(_e.what(), zpt::debug)
+            zlog_ctx(_e.what(), zpt::error);
         }
 #endif
     }
@@ -64,7 +64,7 @@ auto zpt::rest::minion_shutdown::operator()(zpt::events::dispatcher::ptr _dispat
             zpt::REST_RESOLVER()->unregister_provider(_peer_id);
         }
         catch (std::exception const& _e) {
-            zlog(_e.what(), zpt::debug)
+            zlog_ctx(_e.what(), zpt::error);
         }
     }
 
@@ -98,9 +98,8 @@ auto zpt::rest::minion_hello::operator()(zpt::events::dispatcher::ptr _dispatche
 
     this //
       ->to_send()
-      ->status(405)
-      .header("Content-Type", "application/json")
-      .body() = { "message", "Only POST or GET allowed to use with `/services`" };
+      ->status(405);
+    zlog_ctx("Only GET allowed to use with `/services`", zpt::warning);
     return zpt::events::abort;
 }
 
@@ -123,9 +122,8 @@ auto zpt::rest::minion_state::operator()(zpt::events::dispatcher::ptr _dispatche
 
     this //
       ->to_send()
-      ->status(405)
-      .header("Content-Type", "application/json")
-      .body() = { "message", "Only GET allowed to use with `/services`" };
+      ->status(405);
+    zlog_ctx("Only GET allowed to use with `/state`", zpt::warning);
     return zpt::events::abort;
 }
 
@@ -142,7 +140,7 @@ auto zpt::rest::services_list::operator()(zpt::events::dispatcher::ptr _dispatch
           ->trigger<zpt::system_event>(zpt::SYSTEM_EVENT_PROCESSED_REMOTE_SERVICE_LIST, _minion);
         return zpt::events::finish;
     }
-    zlog("Malformed service list: " << _minion, zpt::error);
+    zlog_ctx("Malformed service list: " << _minion, zpt::warning);
     return zpt::events::abort;
 }
 
