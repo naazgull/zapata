@@ -256,8 +256,8 @@ zpt::prolog::bridge::bridge(bridge const& _rhs)
 }
 
 auto zpt::prolog::bridge::initialize() -> zpt::prolog::bridge& {
-    char* _arg = const_cast<char*>(this->__engine_args.data());
-    expect(PL_initialise(1, &_arg), "couldn't initialise Prolog engine");
+    char* _arg[] = { const_cast<char*>(this->__engine_args.data()), const_cast<char*>("-q") };
+    expect(PL_initialise(2, _arg), "couldn't initialise Prolog engine");
     auto& _global = zpt::PROLOG_GLOBALS();
     std::unique_lock _guard{ _global.mutex() };
     (*_global)["consult_log"] = zpt::json::object();
