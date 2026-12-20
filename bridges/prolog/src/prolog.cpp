@@ -31,7 +31,7 @@ zpt::prolog::bridge::bridge(std::string const& _cmd)
 
 zpt::prolog::bridge::~bridge() throw() {
     if (!this->__main_engine) {
-        zlog("Detaching Prolog engine from " << zpt::this_thread::name(), zpt::debug);
+        zlog("Detaching Prolog engine from " << zpt::this_thread::name(), zpt::trace);
         PL_thread_destroy_engine();
     }
 }
@@ -265,16 +265,8 @@ auto zpt::prolog::bridge::initialize() -> zpt::prolog::bridge& {
 }
 
 auto zpt::prolog::bridge::initialize_thread() -> zpt::prolog::bridge& {
+    zlog("Attaching Prolog engine to " << zpt::this_thread::name(), zpt::trace);
     PL_thread_attach_engine(nullptr);
-
-    for (auto&& [_, _pair] : this->__builtin_to_load) {
-        auto [_callback, _conf] = _pair;
-        this->setup_module(_conf, _callback, false);
-    }
-    for (auto&& [_file, _conf] : this->__external_to_load) {
-        this->setup_module(_conf, _file, false);
-    }
-
     return (*this);
 }
 
