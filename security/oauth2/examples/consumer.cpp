@@ -343,7 +343,7 @@ class oauth2_client_boot : public zpt::system_event {
 
     auto operator()(zpt::events::dispatcher::ptr) -> zpt::events::state override {
         auto _id = this->__received->body()("_id")->string();
-        if (_id.find("authorize") != std::string::npos) {
+        if (_id.find("authorize") == _id.length() - 9) {
             zlog("OAuth2 server discovered; starting flow walk", zpt::info);
             pkce_verifier = zpt::generate::r_key(64);
             zpt::make_call<oauth2_client>(zpt::REST_RESOLVER(),

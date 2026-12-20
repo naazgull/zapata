@@ -51,6 +51,9 @@ auto zpt::basic_transport::receive(zpt::stream _stream) const -> zpt::message {
             }
         }
         else { _to_return = this->process_incoming_request(_stream); }
+
+        _to_return->uri() |= zpt::uri::parse(_stream->uri());
+
         zlog("Received message via '" << _stream->uri()
                                       << "': " << zpt::ontology::to_str(_to_return->performative())
                                       << " " << zpt::uri::to_string(_to_return->uri()) << " -> "
@@ -337,6 +340,9 @@ auto zpt::network::layer::translate_to_xml(std::ostream& _io, zpt::json) -> std:
 }
 
 auto zpt::network::resolve_content_type(zpt::message _message) -> std::string {
+    if (_message->headers()("Content-Type")->ok()) {
+        return _message->headers()("Content-Type")->string();
+    }
     if (_message->headers()("Accept")->ok()) {
         auto _accept = _message->headers()("Accept")->string();
         auto _mime_types = zpt::split(_accept, ",");
@@ -360,8 +366,7 @@ auto zpt::network::resolve_content_type(zpt::message _message) -> std::string {
         }
         return _highest;
     }
-    return _message->headers()("Content-Type")->ok() ? _message->headers()("Content-Type")->string()
-                                                     : "*/*";
+    return "*/*";
 }
 
 auto zpt::network::default_transport() -> std::string const& {

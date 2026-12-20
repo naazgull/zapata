@@ -57,6 +57,13 @@
         __OSS__ << x << std::flush;                                                                \
         zpt::log(__OSS__.str(), y, __HOST__, __LINE__, __FILE__);                                  \
     }
+#define zlog_ctx(x, y)                                                                             \
+    if (y <= zpt::log_lvl) {                                                                       \
+        std::ostringstream __OSS__;                                                                \
+        __OSS__ << "Error caught while processing '" << zpt::demangle(typeid(*this).name())        \
+                << "': " << x << std::flush;                                                       \
+        zpt::log(__OSS__.str(), y, __HOST__, __LINE__, __FILE__);                                  \
+    }
 
 /** @brief Logs a debug-level message. */
 #define zdbg(x) zlog(x, zpt::debug)

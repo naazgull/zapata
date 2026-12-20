@@ -156,7 +156,11 @@ write_basic_package_version_file(
 install(FILES
   "${CMAKE_CURRENT_BINARY_DIR}/zapataConfig.cmake"
   "${CMAKE_CURRENT_BINARY_DIR}/zapataConfigVersion.cmake"
+  "${CMAKE_CURRENT_SOURCE_DIR}/cmake/Modules/FindMagic.cmake"
+  "${CMAKE_CURRENT_SOURCE_DIR}/cmake/Modules/FindMosquitto.cmake"
   "${CMAKE_CURRENT_SOURCE_DIR}/cmake/Modules/FindMySQLClient.cmake"
+  "${CMAKE_CURRENT_SOURCE_DIR}/cmake/Modules/FindSystemd.cmake"
+  "${CMAKE_CURRENT_SOURCE_DIR}/cmake/Modules/FindUuid.cmake"
   DESTINATION "${CMAKE_INSTALL_LIBDIR}/cmake/zapata"
 )
 

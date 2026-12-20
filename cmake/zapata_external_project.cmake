@@ -22,9 +22,10 @@ set(ZPT_MODULES
   zapata-base
   zapata-bridge-base
   zapata-bridge-lua
-  zapata_bridge_prolog_bindings
   zapata-bridge-prolog
   zapata-common-catalog
+  zapata-common-config
+  zapata-common-os
   zapata-engine-rest
   zapata-engine-startup
   zapata-engine-transport
@@ -52,6 +53,7 @@ set(ZPT_MODULES
   zapata-parser-uri
   zapata-regex-graph
   zapata-runtime
+  zapata-security-keystore
   zapata-security-oauth2
   zapata-storage-connector
   zapata-storage-mongodb
@@ -68,5 +70,15 @@ foreach(ZPT_MODULE IN LISTS ZPT_MODULES)
   set_target_properties(${ZPT_MODULE}
     PROPERTIES
       IMPORTED_LOCATION ${CMAKE_INSTALL_PREFIX}/lib/lib${ZPT_MODULE}.so
-  )  
+  )
+
+  if(ZPT_MODULE STREQUAL "zapata-bridge-prolog")
+    find_package(SWIPL QUIET)
+    if (TARGET swipl::libswipl)
+      set_target_properties(${ZPT_MODULE}
+        PROPERTIES
+        INTERFACE_LINK_LIBRARIES swipl::libswipl
+      )
+    endif()
+  endif()
 endforeach()

@@ -41,6 +41,8 @@ class basic_request : public zpt::http::basic_request {
     using zpt::http::basic_request::basic_request;
     virtual ~basic_request() = default;
 
+    using zpt::basic_message::operator=;
+
     /**
      * @brief Serializes the SSDP request to an output stream.
      * @param _out Output stream to serialize to.
@@ -61,6 +63,8 @@ class basic_reply : public zpt::http::basic_reply {
   public:
     using zpt::http::basic_reply::basic_reply;
     virtual ~basic_reply() = default;
+
+    using zpt::basic_message::operator=;
 
     /**
      * @brief Serializes the SSDP reply to an output stream.

@@ -70,7 +70,7 @@ endif()
 
 # zapata-bridge-prolog link interface (upstream config package).
 if(NOT TARGET swipl::libswipl)
-  find_package(SWIPL 10 QUIET)
+  find_package(SWIPL QUIET)
 endif()
 
 # zapata-net-mqtt link interface.

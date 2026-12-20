@@ -75,8 +75,8 @@ static auto send_request(term_t _request_pl /*+*/, term_t _reply_pl /*-*/) -> fo
     auto _request = _transport->make_request();
     _request //
       ->performative(zpt::ontology::from_str(_request_js("performative")->string()))
-      .uri(_request_js("uri"))
-      .headers() = _request_js("headers");
+      .uri(_request_js("uri"));
+    for (auto&& [_, _name, _value] : _request_js("headers")) { _request->header(_name, _value); }
 
     if (_request_js("body")->ok()) { _request->body() = _request_js("body"); }
 

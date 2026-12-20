@@ -90,6 +90,13 @@ auto zpt::Re2cURILexer::lexInitial() -> int {
             this->begin(re2c_uri_cond::placeholder);
             return 0;
         }
+        // RFC 3986: a leading "//" introduces the authority component even
+        // when no scheme precedes it; route it into the server states.
+        "/" / "/" {
+            this->captureMatch();
+            this->begin(re2c_uri_cond::server_path);
+            return SLASH;
+        }
         "/" {
             this->captureMatch();
             this->begin(re2c_uri_cond::path);

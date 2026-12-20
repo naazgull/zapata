@@ -615,9 +615,9 @@ zpt::events::call<T>::call(zpt::events::resolver _resolver,
         this->__to_send->header("X-Reply", "discard");
     }
     if (!this->__to_send->headers()("X-Conversation-ID")->ok()) {
-        this->__to_send->headers()["X-Conversation-ID"] = zpt::uuid{}.to_string();
+        this->__to_send->header("X-Conversation-ID", zpt::uuid{}.to_string());
     }
-    if (!this->__to_send->headers()("Content-type")->ok()) {
+    if (!this->__to_send->headers()("Content-Type")->ok()) {
         this
           ->__to_send //
           ->header("Accept", "application/json")

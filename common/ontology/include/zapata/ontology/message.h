@@ -57,12 +57,17 @@ namespace zpt {
  */
 class basic_message {
   public:
+    using ptr = std::shared_ptr<basic_message>;
+
     /** @brief Converts this message to zpt::json.
      * @return A zpt::json instance with the representation of the message. */
     virtual operator zpt::json() = 0;
+    /** @brief Instantiates this message with the contents of the given message.
+     * @return This instance reference. */
+    virtual auto operator=(ptr _rhs) -> basic_message& final;
     /** @brief Retrieves a clone of this message.
      * @return Shared pointer to cloned message. */
-    virtual auto clone() const -> std::shared_ptr<basic_message> = 0;
+    virtual auto clone() const -> ptr = 0;
     /** @brief Returns the request method (GET, POST, etc.).
      * @return Performative enum value. */
     virtual auto performative() const -> zpt::performative = 0;
@@ -87,9 +92,6 @@ class basic_message {
     /** @brief Returns query parameters.
      * @return JSON object of query parameters. */
     virtual auto parameters() const -> zpt::json const = 0;
-    /** @brief Returns mutable reference to headers.
-     * @return Non-const reference to headers JSON object. */
-    virtual auto headers() -> zpt::json& = 0;
     /** @brief Returns headers (const).
      * @return Const reference to headers JSON object. */
     virtual auto headers() const -> zpt::json const = 0;
@@ -154,7 +156,7 @@ class basic_message {
     /** @brief Retrieves a copy of this message of the given template type.
      * @return Shared pointer to cloned message. */
     template<typename T>
-    auto copy() const -> std::shared_ptr<basic_message>;
+    auto copy() const -> ptr;
     /**
      * @brief Serializes the message to the given output stream.
      * @param _out Output stream.
@@ -180,7 +182,7 @@ class basic_message {
     std::atomic<bool> __reply_acquired{ false };
 };
 /** @brief Shared pointer type for messages. */
-using message = std::shared_ptr<basic_message>;
+using message = zpt::basic_message::ptr;
 
 constexpr int CALL_STATE_UNPROCESSED = 0;
 constexpr int CALL_STATE_SENT = 1;
@@ -257,6 +259,8 @@ class json_message : public basic_message {
      */
     virtual ~json_message() = default;
 
+    using basic_message::operator=;
+
     /** @brief Converts this message to zpt::json.
      * @return A zpt::json instance with the representation of the message. */
     virtual operator zpt::json() override;
@@ -305,11 +309,6 @@ class json_message : public basic_message {
      * @return Query parameters JSON object.
      */
     virtual auto parameters() const -> zpt::json const override;
-    /**
-     * @brief Returns mutable reference to headers.
-     * @return Non-const reference to headers JSON object.
-     */
-    virtual auto headers() -> zpt::json& override;
     /**
      * @brief Returns headers (const).
      * @return Const reference to headers JSON object.
@@ -397,10 +396,10 @@ auto operator<<(std::ostream& _out, zpt::message _in) -> std::ostream&;
 auto operator>>(std::istream& _in, zpt::message _out) -> std::istream&;
 
 template<typename T>
-auto zpt::basic_message::copy() const -> std::shared_ptr<basic_message> {
+auto zpt::basic_message::copy() const -> ptr {
     auto _copy = zpt::make_message<T>();
 
-    _copy->headers() = this->headers()->clone();
+    for (auto&& [_, _name, _value] : this->headers()) { _copy->header(_name, _value); }
     _copy->body() = this->body()->clone();
     _copy //
       ->performative(this->performative())

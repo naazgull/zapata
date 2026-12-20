@@ -326,13 +326,24 @@ auto zpt::gen::rest::unit::generate_collection(zpt::json _def, zpt::json _path)
                   .add<zpt::ast::cpp_variable>(zpt::ast::PRIVATE, "__params", "zpt::json");
 
                 for (size_t _step = 0; _step != _redirect->size(); ++_step) {
-                    _class //
-                      ->add<zpt::ast::cpp_function>(zpt::ast::PRIVATE,
-                                                    std::format("send_step_{}", _step + 1),
-                                                    "zpt::events::state")
-                      .add<zpt::ast::cpp_function>(zpt::ast::PRIVATE,
-                                                   std::format("receive_step_{}", _step + 1),
-                                                   "zpt::events::state");
+                    if (_redirect(_step)->is_string()) {
+                        _class //
+                          ->add<zpt::ast::cpp_function>(zpt::ast::PRIVATE,
+                                                        std::format("send_step_{}", _step + 1),
+                                                        "zpt::events::state")
+                          .add<zpt::ast::cpp_function>(zpt::ast::PRIVATE,
+                                                       std::format("receive_step_{}", _step + 1),
+                                                       "zpt::events::state");
+                    }
+                    else if (_redirect(_step)->is_object()) {
+                        _class //
+                          ->add<zpt::ast::cpp_function>(zpt::ast::PRIVATE,
+                                                        _redirect(_step)("send")->string(),
+                                                        "zpt::events::state")
+                          .add<zpt::ast::cpp_function>(zpt::ast::PRIVATE,
+                                                       _redirect(_step)("receive")->string(),
+                                                       "zpt::events::state");
+                    }
                 }
             }
         }
@@ -449,8 +460,8 @@ auto zpt::gen::rest::unit::generate_collection(zpt::json _def, zpt::json _path)
         _cpp_operator_body //
           ->add(_cpp_operator_switch)
           .add<zpt::ast::cpp_instruction>(
-            std::format("this //\n->to_send()->status(405).body() = {{ \"message\", \"Only {} "
-                        "allowed to use with this collection\" }}",
+            std::format("this //\n->to_send()->status(405);\nzlog_ctx(\"Only {} allowed to use "
+                        "with this collection\", zpt::error)",
                         _allowed))
           .add<zpt::ast::cpp_instruction>("return zpt::events::abort");
         _cpp_operator->add(_cpp_operator_body);
@@ -506,13 +517,24 @@ auto zpt::gen::rest::unit::generate_document(zpt::json _def, zpt::json _path)
                   .add<zpt::ast::cpp_variable>(zpt::ast::PRIVATE, "__params", "zpt::json");
 
                 for (size_t _step = 0; _step != _redirect->size(); ++_step) {
-                    _class //
-                      ->add<zpt::ast::cpp_function>(zpt::ast::PRIVATE,
-                                                    std::format("send_step_{}", _step + 1),
-                                                    "zpt::events::state")
-                      .add<zpt::ast::cpp_function>(zpt::ast::PRIVATE,
-                                                   std::format("receive_step_{}", _step + 1),
-                                                   "zpt::events::state");
+                    if (_redirect(_step)->is_string()) {
+                        _class //
+                          ->add<zpt::ast::cpp_function>(zpt::ast::PRIVATE,
+                                                        std::format("send_step_{}", _step + 1),
+                                                        "zpt::events::state")
+                          .add<zpt::ast::cpp_function>(zpt::ast::PRIVATE,
+                                                       std::format("receive_step_{}", _step + 1),
+                                                       "zpt::events::state");
+                    }
+                    else if (_redirect(_step)->is_object()) {
+                        _class //
+                          ->add<zpt::ast::cpp_function>(zpt::ast::PRIVATE,
+                                                        _redirect(_step)("send")->string(),
+                                                        "zpt::events::state")
+                          .add<zpt::ast::cpp_function>(zpt::ast::PRIVATE,
+                                                       _redirect(_step)("receive")->string(),
+                                                       "zpt::events::state");
+                    }
                 }
             }
         }
@@ -642,8 +664,8 @@ auto zpt::gen::rest::unit::generate_document(zpt::json _def, zpt::json _path)
         _cpp_operator_body //
           ->add(_cpp_operator_switch)
           .add<zpt::ast::cpp_instruction>(
-            std::format("this //\n->to_send()->status(405).body() = {{ \"message\", \"Only {} "
-                        "allowed to use with this document\" }}",
+            std::format("this //\n->to_send()->status(405);\nzlog_ctx(\"Only {} allowed to use "
+                        "with this document\", zpt::error)",
                         _allowed))
           .add<zpt::ast::cpp_instruction>("return zpt::events::abort");
         _cpp_operator->add(_cpp_operator_body);
@@ -697,13 +719,24 @@ auto zpt::gen::rest::unit::generate_controller(zpt::json _def, zpt::json _path)
                   .add<zpt::ast::cpp_variable>(zpt::ast::PRIVATE, "__params", "zpt::json");
 
                 for (size_t _step = 0; _step != _redirect->size(); ++_step) {
-                    _class //
-                      ->add<zpt::ast::cpp_function>(zpt::ast::PRIVATE,
-                                                    std::format("send_step_{}", _step + 1),
-                                                    "zpt::events::state")
-                      .add<zpt::ast::cpp_function>(zpt::ast::PRIVATE,
-                                                   std::format("receive_step_{}", _step + 1),
-                                                   "zpt::events::state");
+                    if (_redirect(_step)->is_string()) {
+                        _class //
+                          ->add<zpt::ast::cpp_function>(zpt::ast::PRIVATE,
+                                                        std::format("send_step_{}", _step + 1),
+                                                        "zpt::events::state")
+                          .add<zpt::ast::cpp_function>(zpt::ast::PRIVATE,
+                                                       std::format("receive_step_{}", _step + 1),
+                                                       "zpt::events::state");
+                    }
+                    else if (_redirect(_step)->is_object()) {
+                        _class //
+                          ->add<zpt::ast::cpp_function>(zpt::ast::PRIVATE,
+                                                        _redirect(_step)("send")->string(),
+                                                        "zpt::events::state")
+                          .add<zpt::ast::cpp_function>(zpt::ast::PRIVATE,
+                                                       _redirect(_step)("receive")->string(),
+                                                       "zpt::events::state");
+                    }
                 }
             }
         }
@@ -764,8 +797,8 @@ auto zpt::gen::rest::unit::generate_controller(zpt::json _def, zpt::json _path)
         _cpp_operator_body //
           ->add(_cpp_operator_switch)
           .add<zpt::ast::cpp_instruction>(
-            "this //\n->to_send()->status(405).body() = { \"message\", \"Only POST, "
-            "allowed to use with this controller\" }")
+            "this //\n->to_send()->status(405);\nzlog_ctx(\"Only POST, allowed to use with this "
+            "controller\", zpt::error)")
           .add<zpt::ast::cpp_instruction>("return zpt::events::abort");
         _cpp_operator->add(_cpp_operator_body);
         _cpp_file->add(_cpp_operator);
@@ -820,13 +853,24 @@ auto zpt::gen::rest::unit::generate_store(zpt::json _def, zpt::json _path)
                   .add<zpt::ast::cpp_variable>(zpt::ast::PRIVATE, "__params", "zpt::json");
 
                 for (size_t _step = 0; _step != _redirect->size(); ++_step) {
-                    _class //
-                      ->add<zpt::ast::cpp_function>(zpt::ast::PRIVATE,
-                                                    std::format("send_step_{}", _step + 1),
-                                                    "zpt::events::state")
-                      .add<zpt::ast::cpp_function>(zpt::ast::PRIVATE,
-                                                   std::format("receive_step_{}", _step + 1),
-                                                   "zpt::events::state");
+                    if (_redirect(_step)->is_string()) {
+                        _class //
+                          ->add<zpt::ast::cpp_function>(zpt::ast::PRIVATE,
+                                                        std::format("send_step_{}", _step + 1),
+                                                        "zpt::events::state")
+                          .add<zpt::ast::cpp_function>(zpt::ast::PRIVATE,
+                                                       std::format("receive_step_{}", _step + 1),
+                                                       "zpt::events::state");
+                    }
+                    else if (_redirect(_step)->is_object()) {
+                        _class //
+                          ->add<zpt::ast::cpp_function>(zpt::ast::PRIVATE,
+                                                        _redirect(_step)("send")->string(),
+                                                        "zpt::events::state")
+                          .add<zpt::ast::cpp_function>(zpt::ast::PRIVATE,
+                                                       _redirect(_step)("receive")->string(),
+                                                       "zpt::events::state");
+                    }
                 }
             }
         }
@@ -942,8 +986,8 @@ auto zpt::gen::rest::unit::generate_store(zpt::json _def, zpt::json _path)
         _cpp_operator_body //
           ->add(_cpp_operator_switch)
           .add<zpt::ast::cpp_instruction>(
-            std::format("this //\n->to_send()->status(405).body() = {{ \"message\", \"Only {} "
-                        "allowed to use with this store\" }}",
+            std::format("this //\n->to_send()->status(405);\nzlog_ctx(\"Only {} allowed to use "
+                        "with this store\", zpt::error)",
                         _allowed))
           .add<zpt::ast::cpp_instruction>("return zpt::events::abort");
         _cpp_operator->add(_cpp_operator_body);
@@ -1013,7 +1057,7 @@ auto zpt::gen::rest::unit::generate_add_element(zpt::ast::basic_file::ptr _cpp_f
       zpt::make_code_block<zpt::ast::cpp_code_block>("catch(std::exception const& _e)");
     _method_catch_body //
       ->add<zpt::ast::cpp_instruction>(
-        "this //\n->to_send()->status(500).body() = { \"message\", _e.what() }");
+        "this //\n->to_send()->status(500);\nzlog_ctx(_e.what(), zpt::error)");
     _method_body->add(_method_catch_body);
 
     _method_body->add<zpt::ast::cpp_instruction>("return zpt::events::finish");
@@ -1091,7 +1135,7 @@ auto zpt::gen::rest::unit::generate_list_elements(zpt::ast::basic_file::ptr _cpp
       zpt::make_code_block<zpt::ast::cpp_code_block>("catch(std::exception const& _e)");
     _method_catch_body //
       ->add<zpt::ast::cpp_instruction>(
-        "this //\n->to_send()->status(500).body() = { \"message\", _e.what() }");
+        "this //\n->to_send()->status(500);\nzlog_ctx(_e.what(), zpt::error)");
     _method_body->add(_method_catch_body);
 
     _method_body->add<zpt::ast::cpp_instruction>("return zpt::events::finish");
@@ -1137,7 +1181,7 @@ auto zpt::gen::rest::unit::generate_remove_elements(zpt::ast::basic_file::ptr _c
       zpt::make_code_block<zpt::ast::cpp_code_block>("catch(std::exception const& _e)");
     _method_catch_body //
       ->add<zpt::ast::cpp_instruction>(
-        "this //\n->to_send()->status(500).body() = { \"message\", _e.what() }");
+        "this //\n->to_send()->status(500);\nzlog_ctx(_e.what(), zpt::error)");
     _method_body->add(_method_catch_body);
 
     _method_body->add<zpt::ast::cpp_instruction>("return zpt::events::finish");
@@ -1246,7 +1290,7 @@ auto zpt::gen::rest::unit::generate_update_element(zpt::ast::basic_file::ptr _cp
       zpt::make_code_block<zpt::ast::cpp_code_block>("catch(std::exception const& _e)");
     _method_catch_body //
       ->add<zpt::ast::cpp_instruction>(
-        "this //\n->to_send()->status(500).body() = { \"message\", _e.what() }");
+        "this //\n->to_send()->status(500);\nzlog_ctx(_e.what(), zpt::error)");
     _method_body->add(_method_catch_body);
 
     _method_body->add<zpt::ast::cpp_instruction>("return zpt::events::finish");
@@ -1295,7 +1339,7 @@ auto zpt::gen::rest::unit::generate_get_element(zpt::ast::basic_file::ptr _cpp_f
       zpt::make_code_block<zpt::ast::cpp_code_block>("catch(std::exception const& _e)");
     _method_catch_body //
       ->add<zpt::ast::cpp_instruction>(
-        "this //\n->to_send()->status(500).body() = { \"message\", _e.what() }");
+        "this //\n->to_send()->status(500);\nzlog_ctx(_e.what(), zpt::error)");
     _method_body->add(_method_catch_body);
 
     _method_body->add<zpt::ast::cpp_instruction>("return zpt::events::finish");
@@ -1347,7 +1391,7 @@ auto zpt::gen::rest::unit::generate_remove_element(zpt::ast::basic_file::ptr _cp
       zpt::make_code_block<zpt::ast::cpp_code_block>("catch(std::exception const& _e)");
     _method_catch_body //
       ->add<zpt::ast::cpp_instruction>(
-        "this //\n->to_send()->status(500).body() = { \"message\", _e.what() }");
+        "this //\n->to_send()->status(500);\nzlog_ctx(_e.what(), zpt::error)");
     _method_body->add(_method_catch_body);
 
     _method_body->add<zpt::ast::cpp_instruction>("return zpt::events::finish");
@@ -1381,7 +1425,7 @@ auto zpt::gen::rest::unit::generate_process_request(zpt::ast::basic_file::ptr _c
       zpt::make_code_block<zpt::ast::cpp_code_block>("catch(std::exception const& _e)");
     _method_catch_body //
       ->add<zpt::ast::cpp_instruction>(
-        "this //\n->to_send()->status(500).body() = { \"message\", _e.what() }");
+        "this //\n->to_send()->status(500);\nzlog_ctx(_e.what(), zpt::error)");
     _method_body->add(_method_catch_body);
 
     _method_body->add<zpt::ast::cpp_instruction>("return zpt::events::finish");
@@ -1413,8 +1457,14 @@ auto zpt::gen::rest::unit::generate_redirect(zpt::ast::basic_file::ptr _cpp_file
         for (size_t _step = 0; _step != _redirect->size(); ++_step) {
             auto _case_block =
               zpt::make_code_block<zpt::ast::cpp_code_block>(std::format("case {}:", _step + 1));
-            _case_block->add<zpt::ast::cpp_instruction>(
-              std::format("return this->send_step_{}()", _step + 1));
+            if (_redirect(_step)->is_string()) {
+                _case_block->add<zpt::ast::cpp_instruction>(
+                  std::format("return this->send_step_{}()", _step + 1));
+            }
+            else {
+                _case_block->add<zpt::ast::cpp_instruction>(
+                  std::format("return this->{}()", _redirect(_step)("send")->string()));
+            }
             _send_switch_block->add(_case_block);
         }
         _if_block->add(_send_switch_block);
@@ -1424,8 +1474,14 @@ auto zpt::gen::rest::unit::generate_redirect(zpt::ast::basic_file::ptr _cpp_file
         for (size_t _step = 0; _step != _redirect->size(); ++_step) {
             auto _case_block =
               zpt::make_code_block<zpt::ast::cpp_code_block>(std::format("case {}:", _step + 1));
-            _case_block->add<zpt::ast::cpp_instruction>(
-              std::format("return this->receive_step_{}()", _step + 1));
+            if (_redirect(_step)->is_string()) {
+                _case_block->add<zpt::ast::cpp_instruction>(
+                  std::format("return this->receive_step_{}()", _step + 1));
+            }
+            else {
+                _case_block->add<zpt::ast::cpp_instruction>(
+                  std::format("return this->{}()", _redirect(_step)("receive")->string()));
+            }
             _receive_switch_block->add(_case_block);
         }
         _else_block->add(_receive_switch_block);
@@ -1435,17 +1491,27 @@ auto zpt::gen::rest::unit::generate_redirect(zpt::ast::basic_file::ptr _cpp_file
           std::format("{}::{}::", this->__namespace, _def(_performative)("operationId")->string());
 
         for (size_t _step = 0; _step != _redirect->size(); ++_step) {
+            std::string _function_name;
+            if (_redirect(_step)->is_string()) {
+                _function_name = std::format("send_step_{}", _step + 1);
+            }
+            else { _function_name = _redirect(_step)("send")->string(); }
+
             auto _send = zpt::make_function<zpt::ast::cpp_function>(
-              std::format("{}send_step_{}", _class_method_prefix, _step + 1), "zpt::events::state");
+              std::format("{}{}", _class_method_prefix, _function_name), "zpt::events::state");
             auto _send_body = zpt::make_code_block<zpt::ast::cpp_code_block>();
             this->generate_send_redirect_step(
               _send_body, _def, _path, _step, _redirect->size(), _redirect(_step));
             _send->add(_send_body);
             _cpp_file->add(_send);
 
+            if (_redirect(_step)->is_string()) {
+                _function_name = std::format("receive_step_{}", _step + 1);
+            }
+            else { _function_name = _redirect(_step)("receive")->string(); }
+
             auto _receive = zpt::make_function<zpt::ast::cpp_function>(
-              std::format("{}receive_step_{}", _class_method_prefix, _step + 1),
-              "zpt::events::state");
+              std::format("{}{}", _class_method_prefix, _function_name), "zpt::events::state");
             auto _receive_body = zpt::make_code_block<zpt::ast::cpp_code_block>();
             this->generate_receive_redirect_step(_receive_body, _step, _redirect->size());
             _receive->add(_receive_body);
@@ -1490,17 +1556,20 @@ auto zpt::gen::rest::unit::generate_send_redirect_step(zpt::ast::basic_code_bloc
         }
     }
 
+    std::string _redirect_str;
+    if (_redirect->is_string()) { _redirect_str = _redirect->string(); }
+    else { _redirect_str = _redirect("target")->string(); }
+
     _try_body //
       ->add<zpt::ast::cpp_instruction>("auto _performative = this->received()->performative()")
-      .add<zpt::ast::cpp_instruction>(
-        std::format("auto _redirect_to{{ \"{}\" }}", _redirect->string()))
+      .add<zpt::ast::cpp_instruction>(std::format("auto _redirect_to{{ \"{}\" }}", _redirect_str))
       .add<zpt::ast::cpp_instruction>("auto _request = zpt::make_request(_transport)");
     if (_def("resource")->string() == "collection" || _def("resource")->string() == "document" ||
         _def("resource")->string() == "store") {
         _try_body->add<zpt::ast::cpp_instruction>(std::format(
           "_request //\n->performative(_performative).uri(std::format(\"{{}}{{}}{{}}\", _prefix, "
           "_redirect_to, zpt::uri::params::to_string(this->received()->uri(){})))",
-          _redirect->string().find("?") != std::string::npos ? ", true" : ""));
+          _redirect_str.find("?") != std::string::npos ? ", true" : ""));
         auto _performative_if_block = zpt::make_code_block<zpt::ast::cpp_code_block>(
           "if (_performative != zpt::Get && _performative != zpt::Delete)");
         _performative_if_block->add<zpt::ast::cpp_instruction>("_request->body() = _received");
@@ -1511,7 +1580,7 @@ auto zpt::gen::rest::unit::generate_send_redirect_step(zpt::ast::basic_code_bloc
           "_request //\n->performative(_performative).uri(std::format(\"{{}}{{}}{{}}\", _prefix, "
           "_redirect_to, zpt::uri::params::to_string(this->received()->uri(){}))).body() = "
           "_received",
-          _redirect->string().find("?") != std::string::npos ? ", true" : ""));
+          _redirect_str.find("?") != std::string::npos ? ", true" : ""));
     }
 
     _try_body //
@@ -1523,7 +1592,7 @@ auto zpt::gen::rest::unit::generate_send_redirect_step(zpt::ast::basic_code_bloc
       zpt::make_code_block<zpt::ast::cpp_code_block>("catch(std::exception const& _e)");
     _catch_body //
       ->add<zpt::ast::cpp_instruction>(
-        "this //\n->to_send()->status(500).body() = { \"message\", _e.what() }")
+        "this //\n->to_send()->status(500);\nzlog_ctx(_e.what(), zpt::error)")
       .add<zpt::ast::cpp_instruction>("return zpt::events::abort");
     _block->add(_catch_body);
 }

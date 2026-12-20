@@ -25,6 +25,21 @@
 #include <zapata/uri/uri.h>
 #include <zapata/uuid.h>
 
+auto zpt::basic_message::operator=(ptr _rhs) -> zpt::basic_message& {
+    for (auto&& [_, _name, _value] : _rhs->headers()) { this->header(_name, _value); }
+
+    this->body() = _rhs->body()->clone();
+
+    this //
+      ->performative(_rhs->performative())
+      .uri(zpt::uri_to_string(_rhs->uri()))
+      .version(_rhs->version());
+
+    if (_rhs->performative() == zpt::Reply) { this->status(_rhs->status()); }
+
+    return (*this);
+}
+
 auto zpt::basic_message::to_string() const -> std::string {
     std::ostringstream _oss;
     this->to_stream(_oss);
@@ -140,13 +155,12 @@ auto zpt::json_message::parameters() const -> zpt::json const {
     return this->__underlying("uri")("params");
 }
 
-auto zpt::json_message::headers() -> zpt::json& { return this->__underlying["headers"]; }
-
 auto zpt::json_message::headers() const -> zpt::json const { return this->__underlying("headers"); }
 
 auto zpt::json_message::header(std::string const& _name, std::string const& _value)
   -> zpt::basic_message& {
-    this->__underlying["headers"][zpt::r_prettify_header_name(_name)] = _value;
+    if (_value.empty()) { this->__underlying["headers"]->object()->pop(_name); }
+    else { this->__underlying["headers"][zpt::r_prettify_header_name(_name)] = _value; }
     return (*this);
 }
 

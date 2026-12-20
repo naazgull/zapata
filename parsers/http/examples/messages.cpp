@@ -206,6 +206,29 @@ auto test_attach_file_as_body() -> void {
 
     std::filesystem::remove(_tmp);
 }
+
+auto test_attach_memory_as_body() -> void {
+    const char* _payload = "binary\x00payload\x01\xff";
+
+    auto _req = zpt::make_message<zpt::http::basic_request>();
+    _req //
+      ->performative(zpt::Post)
+      .uri("/upload")
+      .header("Content-Type", "application/octet-stream")
+      .header("Content-Disposition",
+              std::format("attachment; memory={:x},16", reinterpret_cast<std::uint64_t>(_payload)));
+
+    std::ostringstream _oss;
+    _oss << _req;
+    auto const _out = _oss.str();
+
+    check(_out.rfind("POST /upload HTTP/1.1\r\n", 0) == 0,
+          "attach_file: request line is POST /upload HTTP/1.1");
+    check(_out.find("Content-Type: application/octet-stream\r\n") != std::string::npos,
+          "attach_file: Content-Type header is emitted");
+    check(_out.find("Content-Length: 16\r\n") != std::string::npos,
+          "attach_file: Content-Length matches the buffer size");
+}
 } // namespace
 
 auto main() -> int {
@@ -216,6 +239,7 @@ auto main() -> int {
     test_no_body_reply_at_stream_eof();
     test_consecutive_messages_on_one_stream();
     test_attach_file_as_body();
+    test_attach_memory_as_body();
 
     if (failures == 0) {
         std::cout << "All HTTP parser smoke tests passed." << std::endl;

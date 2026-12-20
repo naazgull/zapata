@@ -93,8 +93,12 @@ set_target_properties(zapata-storage-mysqlx-plugin
 )
 
 include(GNUInstallDirs)
-install(TARGETS zapata-storage-mysqlx zapata-storage-mysqlx-plugin
+install(TARGETS zapata-storage-mysqlx
   EXPORT zapata
+  LIBRARY
+    DESTINATION ${CMAKE_INSTALL_LIBDIR}
+)
+install(TARGETS zapata-storage-mysqlx-plugin
   LIBRARY
     DESTINATION ${CMAKE_INSTALL_LIBDIR}
 )

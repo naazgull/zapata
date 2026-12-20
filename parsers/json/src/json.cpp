@@ -292,11 +292,19 @@ auto zpt::conf::env(zpt::json& _options) -> void {
           for (size_t _idx = _value.find("$"); _idx != std::string::npos;
                _idx = _value.find("$", _idx + 1)) {
               std::string _var = _value.substr(_idx + 2, _value.find("}", _idx) - _idx - 2);
-              const char* _env_value = std::getenv(_var.data());
-              if (_env_value != nullptr) {
+              if (_var == "INSTALL_PREFIX") {
                   zpt::replace(
-                    _value, std::string("${") + _var + std::string("}"), zpt::r_trim(_env_value));
+                    _value, std::string("${") + _var + std::string("}"), ZPT_INSTALL_PREFIX);
                   _changed = true;
+              }
+              else {
+                  const char* _env_value = std::getenv(_var.data());
+                  if (_env_value != nullptr) {
+                      zpt::replace(_value,
+                                   std::string("${") + _var + std::string("}"),
+                                   zpt::r_trim(_env_value));
+                      _changed = true;
+                  }
               }
           }
           if (_changed) { _options->set_path(_object_path, zpt::json::string(_value)); }

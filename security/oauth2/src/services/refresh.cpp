@@ -26,13 +26,6 @@
 auto zpt::auth::oauth2::refresh::blocked() const -> bool { return false; }
 
 auto zpt::auth::oauth2::refresh::operator()(zpt::events::dispatcher::ptr) -> zpt::events::state {
-    auto _reply = zpt::OAUTH2_SERVER().refresh(this->received());
-    auto _to_send = this->to_send();
-
-    _to_send //
-      ->status(_reply->status())
-      .body() = _reply->body();
-    _to_send->headers() |= _reply->headers();
-
+    (*this->to_send()) = zpt::OAUTH2_SERVER().refresh(this->received());
     return zpt::events::finish;
 }

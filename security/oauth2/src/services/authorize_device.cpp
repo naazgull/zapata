@@ -27,13 +27,6 @@ auto zpt::auth::oauth2::authorize_device::blocked() const -> bool { return false
 
 auto zpt::auth::oauth2::authorize_device::operator()(zpt::events::dispatcher::ptr)
   -> zpt::events::state {
-    auto _reply = zpt::OAUTH2_SERVER().authorize_device(this->received());
-    auto _to_send = this->to_send();
-
-    _to_send //
-      ->status(_reply->status())
-      .body() = _reply->body();
-    _to_send->headers() |= _reply->headers();
-
+    (*this->to_send()) = zpt::OAUTH2_SERVER().authorize_device(this->received());
     return zpt::events::finish;
 }
