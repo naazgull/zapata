@@ -26,6 +26,7 @@
 #include <strings.h>
 #include <sys/time.h>
 #include <unistd.h>
+#include <vector>
 #include <zapata/base/expect.h>
 #include <zapata/log/log.h>
 #include <zapata/text/convert.h>
@@ -58,6 +59,24 @@ auto level_sgr(zpt::LogLevel _l) -> const char*;
  * when NO_COLOR is set, and when stdout is not an interactive terminal.
  */
 auto color_on() -> bool;
+/**
+ * @brief Returns the ANSI SGR sequence for a message color marker.
+ * @param _id The marker identifier (1 to 16).
+ * @return The color sequence, or nullptr for an unknown identifier.
+ */
+auto marker_sgr(unsigned char _id) -> char const*;
+/**
+ * @brief Translates the color markers embedded in a log message.
+ * @param _text The raw message text.
+ * @param _on True when markers must be translated to SGR codes.
+ * @param _base The SGR in effect before the message (the level color).
+ * @return The message with markers translated (when on) or stripped (when off).
+ *
+ * Markers nest: each color marker opens a block on top of the current one and a
+ * reset marker closes the innermost open block by re-emitting its parent code,
+ * since the terminal has no nesting of its own.
+ */
+auto color_markers(std::string const& _text, bool _on, char const* _base) -> std::string;
 } // namespace
 
 auto zpt::log(std::string const& _text,
@@ -68,6 +87,8 @@ auto zpt::log(std::string const& _text,
     if (zpt::log_fd == nullptr) { return -1; }
 
     bool _colored = color_on();
+    std::string const _msg{ color_markers(
+      _text, _colored && zpt::log_format != 2, level_sgr(_level)) };
 
     switch (zpt::log_format) {
         case 0: {
@@ -75,7 +96,7 @@ auto zpt::log(std::string const& _text,
             if (_colored) { _oss << "\033[0;36m"; }
             _oss << zpt::tostr(time(nullptr), "%H:%M:%S");
             if (_colored) { _oss << "\033[0m" << level_sgr(_level); }
-            _oss << " [" << zpt::log_lvl_names[_level] << "] " << _text << std::endl << std::flush;
+            _oss << " [" << zpt::log_lvl_names[_level] << "] " << _msg << std::endl << std::flush;
             if (_colored) { _oss << "\033[0m"; }
             (*zpt::log_fd) << _oss.str() << std::flush;
             break;
@@ -86,9 +107,9 @@ auto zpt::log(std::string const& _text,
             _oss << zpt::tostr(time(nullptr), "%b %d %H:%M:%S");
             if (_colored) { _oss << "\033[0m" << level_sgr(_level); }
             _oss << " " << _host << " " << *zpt::log_pname << "[" << zpt::log_pid << "]{"
-                 << zpt::this_thread::name() << "}: [" << zpt::log_lvl_names[_level] << "] "
-                 << _text << " (" << std::filesystem::path(_file).filename().string() << ":"
-                 << _line << ")" << std::endl
+                 << zpt::this_thread::name() << "}: [" << zpt::log_lvl_names[_level] << "] " << _msg
+                 << " (" << std::filesystem::path(_file).filename().string() << ":" << _line << ")"
+                 << std::endl
                  << std::flush;
             if (_colored) { _oss << "\033[0m"; }
             (*zpt::log_fd) << _oss.str() << std::flush;
@@ -101,9 +122,9 @@ auto zpt::log(std::string const& _text,
             std::ostringstream _oss;
             if (_colored) { _oss << level_sgr(_level); }
             _oss << "{\"version\":\"1.1\",\"host\":\"" << _host << "\",\"source\":\"" << _host
-                 << "\",\"short_message\":\"" << _text << "\",\"full_message\":\"" << _file << ":"
+                 << "\",\"short_message\":\"" << _msg << "\",\"full_message\":\"" << _file << ":"
                  << _line << " | "
-                 << zpt::r_replace(zpt::r_replace(_text, "\n", "\\n"), "\"", "\\\"")
+                 << zpt::r_replace(zpt::r_replace(_msg, "\n", "\\n"), "\"", "\\\"")
                  << "\",\"timestamp\":" << _tp.tv_sec << "." << (int)(_tp.tv_usec / 1000)
                  << ",\"level\":" << (int)_level << ",\"pid\":" << zpt::log_pid
                  << ",\"thread\":" << zpt::this_thread::name() << ",\"exec\":\"" << *zpt::log_pname
@@ -144,6 +165,70 @@ auto level_sgr(zpt::LogLevel _l) -> const char* {
         case zpt::verbose: return "\033[0;90m";  // grey
         default: return "";
     }
+}
+
+auto marker_sgr(unsigned char _id) -> char const* {
+    switch (_id) {
+        case 1: return "\033[0;30m";  // black
+        case 2: return "\033[0;31m";  // red
+        case 3: return "\033[0;32m";  // green
+        case 4: return "\033[0;33m";  // yellow
+        case 5: return "\033[0;34m";  // blue
+        case 6: return "\033[0;35m";  // magenta
+        case 7: return "\033[0;36m";  // cyan
+        case 8: return "\033[0;37m";  // white
+        case 9: return "\033[0;90m";  // brblack
+        case 10: return "\033[0;91m"; // brred
+        case 11: return "\033[0;92m"; // brgreen
+        case 12: return "\033[0;93m"; // bryellow
+        case 13: return "\033[0;94m"; // brblue
+        case 14: return "\033[0;95m"; // brmagenta
+        case 15: return "\033[0;96m"; // brcyan
+        case 16: return "\033[0;97m"; // brwhite
+        default: return nullptr;
+    }
+}
+
+auto color_markers(std::string const& _text, bool _on, char const* _base) -> std::string {
+    if (_text.find('\x1f') == std::string::npos) { return _text; }
+    static std::string const sentinel{ '\x1f', 'z', 'p', 't' };
+    std::vector<char const*> stack{};
+    char const* active{ _base };
+    std::string _result{};
+    _result.reserve(_text.length());
+    for (std::size_t _i{ 0 }; _i < _text.length();) {
+        if (_text[_i] == '\x1f' && _text.compare(_i, sentinel.length(), sentinel) == 0 &&
+            (_i + sentinel.length() + 1) <= _text.length()) {
+            auto const _id{ static_cast<unsigned char>(_text[_i + sentinel.length()]) };
+            auto const _next{ _i + sentinel.length() + 1 };
+            if (_id == 0) {
+                if (_on) {
+                    if (stack.empty()) { active = _base; }
+                    else {
+                        active = stack.back();
+                        stack.pop_back();
+                    }
+                    _result += active;
+                }
+                _i = _next;
+                continue;
+            }
+            auto const _sgr{ marker_sgr(_id) };
+            if (_sgr == nullptr) { _result.append(_text, _i, _next - _i); }
+            else {
+                if (_on) {
+                    stack.push_back(active);
+                    active = _sgr;
+                    _result += active;
+                }
+            }
+            _i = _next;
+            continue;
+        }
+        _result += _text[_i];
+        ++_i;
+    }
+    return _result;
 }
 
 auto color_on() -> bool {

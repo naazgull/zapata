@@ -54,14 +54,28 @@ auto zpt::basic_transport::receive(zpt::stream _stream) const -> zpt::message {
 
         _to_return->uri() |= zpt::uri::parse(_stream->uri());
 
-        zlog("Received message via '" << _stream->uri()
-                                      << "': " << zpt::ontology::to_str(_to_return->performative())
-                                      << " " << zpt::uri::to_string(_to_return->uri()) << " -> "
-                                      << (_to_return->performative() == zpt::Reply
-                                            ? std::to_string(_to_return->status()) + " "
-                                            : "")
-                                      << _to_return->body(),
-             zpt::trace);
+        if (_to_return->performative() == zpt::Reply) {
+            zpt::color::manipulator _color;
+            if (_to_return->status() < 300) { _color = zpt::color::green; }
+            else if (_to_return->status() < 500) { _color = zpt::color::magenta; }
+            else { _color = zpt::color::brred; }
+
+            zlog("Received message via '" << _stream->uri() << "': " << zpt::color::white
+                                          << zpt::ontology::to_str(_to_return->performative())
+                                          << " " << zpt::uri::to_string(_to_return->uri())
+                                          << zpt::color::reset << " -> " << _color
+                                          << _to_return->status() << " " << _to_return->body()
+                                          << zpt::color::reset,
+                 zpt::trace);
+        }
+        else {
+            zlog("Received message via '" << _stream->uri() << "': " << zpt::color::white
+                                          << zpt::ontology::to_str(_to_return->performative())
+                                          << " " << zpt::uri::to_string(_to_return->uri())
+                                          << zpt::color::reset << " -> " << zpt::color::cyan
+                                          << _to_return->body() << zpt::color::reset,
+                 zpt::trace);
+        }
     }
     catch (zpt::ClosedException const& _e) {
         _stream->state(zpt::stream_state::ERRORING_OUT);
@@ -85,14 +99,27 @@ auto zpt::basic_transport::send(zpt::stream _stream, zpt::message _to_send) cons
 
     try {
         _stream->write<zpt::message>(_to_send);
-        zlog("Sent message via '" << _stream->uri()
-                                  << "': " << zpt::ontology::to_str(_to_send->performative()) << " "
-                                  << zpt::uri::to_string(_to_send->uri()) << " -> "
-                                  << (_to_send->performative() == zpt::Reply
-                                        ? std::to_string(_to_send->status()) + " "
-                                        : "")
-                                  << _to_send->body(),
-             zpt::trace);
+        if (_to_send->performative() == zpt::Reply) {
+            zpt::color::manipulator _color;
+            if (_to_send->status() < 300) { _color = zpt::color::green; }
+            else if (_to_send->status() < 500) { _color = zpt::color::magenta; }
+            else { _color = zpt::color::brred; }
+
+            zlog("Sent message via '" << _stream->uri() << "': " << zpt::color::white
+                                      << zpt::ontology::to_str(_to_send->performative()) << " "
+                                      << zpt::uri::to_string(_to_send->uri()) << zpt::color::reset
+                                      << " -> " << _color << _to_send->status() << " "
+                                      << _to_send->body() << zpt::color::reset,
+                 zpt::trace);
+        }
+        else {
+            zlog("Sent message via '" << _stream->uri() << "': " << zpt::color::white
+                                      << zpt::ontology::to_str(_to_send->performative()) << " "
+                                      << zpt::uri::to_string(_to_send->uri()) << zpt::color::reset
+                                      << " -> " << zpt::color::cyan << _to_send->body()
+                                      << zpt::color::reset,
+                 zpt::trace);
+        }
     }
     catch (zpt::ClosedException const& _e) {
         _stream->state(zpt::stream_state::ERRORING_OUT);

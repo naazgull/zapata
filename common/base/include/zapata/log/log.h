@@ -38,6 +38,7 @@
 #include <string>
 #include <thread>
 #include <unistd.h>
+#include <zapata/log/color.h>
 
 /** @brief Macro that expands to the current hostname. */
 #define __HOST__ std::string(zpt::log_hostname())
