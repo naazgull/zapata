@@ -151,4 +151,5 @@ auto zpt::init(zpt::http::basic_reply& _rep) -> void {
     _rep.header("Server", "zapata");
     _rep.header("Vary", "Accept-Language,Accept-Encoding,X-Access-Token,Authorization,E-Tag");
     _rep.header("Date", std::string(_buffer_date));
+    _rep.header("X-Version", "1.1");
 }
