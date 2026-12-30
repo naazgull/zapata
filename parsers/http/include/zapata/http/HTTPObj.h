@@ -723,10 +723,10 @@ class basic_message : public zpt::basic_message {
      * @param _status HTTP status code to set.
      * @return Reference to this message. */
     virtual auto status(zpt::status _status) -> zpt::basic_message& override;
-    /** @brief Sets the request URI from string.
-     * @param _uri URI string to set.
+    /** @brief Sets the URI from a JSON object.
+     * @param _uri URI string to validate and set.
      * @return Reference to this message. */
-    virtual auto uri(std::string const& _uri) -> zpt::basic_message& override;
+    virtual auto uri(zpt::json const& _uri) -> zpt::basic_message& override;
     /** @brief Sets the HTTP version.
      * @param _uri HTTP version to set.
      * @return Reference to this message. */

@@ -2,6 +2,10 @@
 #include <zapata/generator/rest/rest.h>
 #include <zapata/uri.h>
 
+namespace {
+auto compute_redirect_to(zpt::json const& _element) -> std::string;
+}
+
 /**
  * @file rest.cpp
  * @brief REST API scaffolding code generator implementation.
@@ -1556,31 +1560,33 @@ auto zpt::gen::rest::unit::generate_send_redirect_step(zpt::ast::basic_code_bloc
         }
     }
 
-    std::string _redirect_str;
-    if (_redirect->is_string()) { _redirect_str = _redirect->string(); }
-    else { _redirect_str = _redirect("target")->string(); }
-
+    std::string _redirect_str = compute_redirect_to(_redirect);
     _try_body //
-      ->add<zpt::ast::cpp_instruction>("auto _performative = this->received()->performative()")
-      .add<zpt::ast::cpp_instruction>(std::format("auto _redirect_to{{ \"{}\" }}", _redirect_str))
-      .add<zpt::ast::cpp_instruction>("auto _request = zpt::make_request(_transport)");
+      ->add<zpt::ast::cpp_instruction>("auto _performative = this->received()->performative()");
+    if (_def("resource")->string() == "document") {
+        _try_body //
+          ->add<zpt::ast::cpp_instruction>(
+            std::format("auto _redirect_to = zpt::uri::compose({})", _redirect_str));
+    }
+    else {
+        _try_body //
+          ->add<zpt::ast::cpp_instruction>(
+            std::format("auto _redirect_to = zpt::uri::compose({}, _params, {{}})", _redirect_str));
+    }
+    _try_body //
+      ->add<zpt::ast::cpp_instruction>("auto _request = zpt::make_request(_transport)");
     if (_def("resource")->string() == "collection" || _def("resource")->string() == "document" ||
         _def("resource")->string() == "store") {
-        _try_body->add<zpt::ast::cpp_instruction>(std::format(
-          "_request //\n->performative(_performative).uri(std::format(\"{{}}{{}}{{}}\", _prefix, "
-          "_redirect_to, zpt::uri::params::to_string(this->received()->uri(){})))",
-          _redirect_str.find("?") != std::string::npos ? ", true" : ""));
+        _try_body->add<zpt::ast::cpp_instruction>(
+          "_request //\n->performative(_performative).uri(_redirect_to)");
         auto _performative_if_block = zpt::make_code_block<zpt::ast::cpp_code_block>(
           "if (_performative != zpt::Get && _performative != zpt::Delete)");
         _performative_if_block->add<zpt::ast::cpp_instruction>("_request->body() = _received");
         _try_body->add(_performative_if_block);
     }
     else {
-        _try_body->add<zpt::ast::cpp_instruction>(std::format(
-          "_request //\n->performative(_performative).uri(std::format(\"{{}}{{}}{{}}\", _prefix, "
-          "_redirect_to, zpt::uri::params::to_string(this->received()->uri(){}))).body() = "
-          "_received",
-          _redirect_str.find("?") != std::string::npos ? ", true" : ""));
+        _try_body->add<zpt::ast::cpp_instruction>(
+          "_request //\n->performative(_performative).uri(_redirect_to).body() = _received");
     }
 
     _try_body //
@@ -1729,7 +1735,6 @@ auto zpt::gen::rest::unit::add_generated(zpt::ast::basic_code_block::ptr _block,
                     std::string _value = _prop("default");
                     _value = _value.substr(1);
                     _value = _value.substr(0, _value.length() - 1);
-                    zpt::replace(_value, "{", "{");
                     zpt::replace(_value, "[]", "zpt::json::array()");
                     zpt::replace(_value, "[", "{json_array,");
                     zpt::replace(_value, "]", "}");
@@ -1744,7 +1749,6 @@ auto zpt::gen::rest::unit::add_generated(zpt::ast::basic_code_block::ptr _block,
                     std::string _value = _prop("default");
                     _value = _value.substr(1);
                     _value = _value.substr(0, _value.length() - 1);
-                    zpt::replace(_value, "{", "{");
                     zpt::replace(_value, "[]", "zpt::json::array()");
                     zpt::replace(_value, "[", "{json_array,");
                     zpt::replace(_value, "]", "}");
@@ -2018,3 +2022,25 @@ auto zpt::gen::rest::unit::generate_sql_schemata_pgsql(zpt::json _def)
     _file->add<zpt::ast::cpp_instruction>(_oss.str());
     return _file;
 }
+
+namespace {
+auto compute_redirect_to(zpt::json const& _element) -> std::string {
+    std::string _redirect_str;
+    if (_element->is_string()) { _redirect_str = _element->string(); }
+    else { _redirect_str = _element("target")->string(); }
+
+    auto _redirect = zpt::uri::parse(_redirect_str);
+    _redirect->object()->pop("raw_path").pop("is_relative").pop("is_wildcard");
+    (**_redirect["path"]->array()).insert((**_redirect["path"]->array()).begin(), "<PREFIX>");
+
+    _redirect_str = _redirect->stringify();
+    zpt::replace(_redirect_str, "[]", "zpt::json::array()");
+    zpt::replace(_redirect_str, "[", "{json_array,");
+    zpt::replace(_redirect_str, "]", "}");
+    zpt::replace(_redirect_str, ":", ",");
+    zpt::replace(_redirect_str, "\"<PREFIX>\"", "_prefix");
+    zpt::trim(_redirect_str);
+
+    return _redirect_str;
+}
+} // namespace

@@ -39,6 +39,8 @@ auto parse(std::string const& _in, zpt::JSONType _type = zpt::JSObject) -> zpt::
  */
 auto parse(std::istream& _in, zpt::JSONType _type = zpt::JSObject) -> zpt::json;
 
+auto valid(zpt::json const& _uri) -> bool;
+
 /**
  * @brief Converts a parsed URI back to string form.
  * @param _uri JSON object containing URI components.
@@ -66,6 +68,9 @@ auto to_regex_object(zpt::json const& _in) -> zpt::json;
  * @return JSON object with the generated regex pattern.
  */
 auto to_regex_array(zpt::json const& _in) -> zpt::json;
+auto compose(zpt::json const& _uri,
+             zpt::json const& _received_params = json_null,
+             zpt::json const& _allowed_param_names = json_null) -> zpt::json;
 
 namespace scheme {
 auto is_encrypted(zpt::json const& _uri) -> bool;

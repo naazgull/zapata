@@ -103,7 +103,7 @@ public:
     // Mutators
     virtual auto performative(zpt::performative _performative) -> basic_message& = 0;
     virtual auto status(zpt::status _status) -> basic_message& = 0;
-    virtual auto uri(std::string const& _uri) -> basic_message& = 0;
+    virtual auto uri(zpt::json const& _uri) -> basic_message& = 0;
     virtual auto version(std::string const& _version) -> basic_message& = 0;
     virtual auto header(std::string const& _name, std::string const& _value) -> basic_message& = 0;
 

@@ -48,6 +48,28 @@ auto zpt::uri::parse(std::istream& _in, zpt::JSONType _type) -> zpt::json {
     return _root;
 }
 
+auto zpt::uri::valid(zpt::json const& _uri) -> bool {
+    if (!_uri("domain")->ok() && !_uri("path")->ok() && !_uri("raw_path")->ok() &&
+        !_uri("is_wildcard")->ok()) {
+        return false;
+    }
+    if (_uri("domain")->ok() || _uri("options")->ok()) {
+        if (!_uri("scheme")->ok()) { return false; }
+    }
+    if (_uri("scheme")->ok()) {
+        if (!(_uri("domain")->ok() || _uri("path")->ok() || _uri("raw_path")->ok() ||
+              static_cast<bool>(_uri("is_wildcard")))) {
+            return false;
+        }
+    }
+    if (_uri("params")->ok() || _uri("anchor")->ok()) {
+        if (!(_uri("domain")->ok() || _uri("path")->ok() || _uri("raw_path")->ok())) {
+            return false;
+        }
+    }
+    return true;
+}
+
 auto zpt::uri::to_string(zpt::json const& _uri) -> std::string {
     std::ostringstream _oss;
     if (_uri->type() == zpt::JSObject) {
@@ -63,15 +85,27 @@ auto zpt::uri::to_string(zpt::json const& _uri) -> std::string {
             if (_uri("port")->ok()) { _oss << ":" << _uri("port"); }
         }
         if (_uri("is_wildcard")->ok() && _uri("is_wildcard")->boolean()) { _oss << "*"; }
-        else if (!_uri("is_relative")->ok() || !_uri("is_relative")->boolean()) { _oss << "/"; }
-        if (_uri("path")->ok()) { _oss << zpt::join(_uri("path"), "/"); }
+        else if (_uri("path")->ok()) {
+            if (!_uri("is_relative")->ok() || !_uri("is_relative")->boolean()) { _oss << "/"; }
+            auto const& _parts = _uri("path");
+            for (size_t _idx = 0; _idx != _parts->size(); ++_idx) {
+                auto _s = _parts(_idx)->string();
+                if (_s[0] == '/') {
+                    if (_idx == 0) { _s = _s.substr(1); }
+                }
+                else if (_idx != 0) { _oss << "/"; }
+                _oss << _s;
+            }
+        }
+        else if (_uri("raw_path")->ok()) { _oss << _uri("raw_path")->string(); }
         if (_uri("params")->ok()) {
             bool _first{ true };
             _oss << "?";
             for (auto&& [_, _key, _value] : _uri("params")) {
                 if (!_first) { _oss << "&"; }
                 _first = false;
-                _oss << _key << "=" << (_value->ok() ? static_cast<std::string>(_value) : "");
+                _oss << _key << "="
+                     << (_value->ok() ? zpt::url::r_encode(static_cast<std::string>(_value)) : "");
             }
         }
         if (_uri("anchor")->ok()) { _oss << "#" << _uri("anchor")->string(); }
@@ -132,6 +166,30 @@ auto zpt::uri::to_regex_array(zpt::json const& _in) -> zpt::json {
     return _to_return;
 }
 
+auto zpt::uri::compose(zpt::json const& _uri,
+                       zpt::json const& _received_params,
+                       zpt::json const& _allowed_param_names) -> zpt::json {
+    expect(_uri->is_object(), "Expected an object as the first parameter");
+    expect(!_allowed_param_names->ok() || _allowed_param_names->is_array(),
+           "Expect an array as a second parameter");
+    static std::vector<std::string> const _fixed{
+        "page_size", "page_start_index", "fields", "order_by"
+    };
+
+    auto _new_uri = _uri->clone();
+    auto _new_params = zpt::json::object();
+    for (auto&& [_, __, _allowed] : _allowed_param_names) {
+        auto _name = _allowed->string();
+        if (_received_params(_name)->ok()) { _new_params << _name << _received_params(_name); }
+    }
+    for (auto _name : _fixed) {
+        if (_received_params(_name)->ok()) { _new_params << _name << _received_params(_name); }
+    }
+    if (_new_params->size() != 0) { _new_uri["params"] |= _new_params; }
+
+    return _new_uri;
+}
+
 auto zpt::uri::scheme::is_encrypted(zpt::json const& _uri) -> bool {
     return zpt::uri::scheme::has_option(_uri, "ssl");
 }
@@ -155,8 +213,16 @@ auto zpt::uri::scheme::to_string(zpt::json const& _uri) -> std::string {
 auto zpt::uri::path::to_string(zpt::json const& _uri) -> std::string {
     std::ostringstream _oss;
     if (_uri->type() == zpt::JSObject) {
-        _oss << (_uri("is_relative")->boolean() ? "" : "/")
-             << (_uri("path")->ok() ? zpt::join(_uri("path"), "/") : "") << std::flush;
+        if (!static_cast<bool>(_uri("is_relative"))) { _oss << "/"; }
+        auto const& _parts = _uri("path");
+        for (size_t _idx = 0; _idx != _parts->size(); ++_idx) {
+            auto _s = _parts(_idx)->string();
+            if (_s[0] == '/') {
+                if (_idx == 0) { _s = _s.substr(1); }
+            }
+            else if (_idx != 0) { _oss << "/"; }
+            _oss << _s;
+        }
     }
     else {
         _oss << (_uri(0) == "." || _uri(0) == ".." ? "" : "/") << zpt::join(_uri, "/")

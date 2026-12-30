@@ -123,10 +123,10 @@ class basic_message {
      * @param _status New status code.
      * @return Reference to this message. */
     virtual auto status(zpt::status _status) -> basic_message& = 0;
-    /** @brief Sets the URI from a string.
-     * @param _uri URI string to parse.
+    /** @brief Sets the URI from a JSON object.
+     * @param _uri URI string to validate and set.
      * @return Reference to this message. */
-    virtual auto uri(std::string const& _uri) -> basic_message& = 0;
+    virtual auto uri(zpt::json const& _uri) -> basic_message& = 0;
     /** @brief Sets the protocol version.
      * @param _version Version string (e.g., "1.1").
      * @return Reference to this message. */
@@ -348,10 +348,10 @@ class json_message : public basic_message {
      * @param _status New status code.
      * @return Reference to the base message interface. */
     virtual auto status(zpt::status _status) -> zpt::basic_message& override;
-    /** @brief Sets the URI from a string.
-     * @param _uri URI string.
-     * @return Reference to the base message interface. */
-    virtual auto uri(std::string const& _uri) -> zpt::basic_message& override;
+    /** @brief Sets the URI from a JSON object.
+     * @param _uri URI string to validate and set.
+     * @return Reference to this message. */
+    virtual auto uri(zpt::json const& _uri) -> zpt::basic_message& override;
     /** @brief Sets the protocol version.
      * @param _version Version string.
      * @return Reference to the base message interface. */

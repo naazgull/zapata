@@ -749,7 +749,7 @@ auto zpt::events::call<T>::resolve_uri() -> void {
         if (!_is_self) {
             auto _provider = this->__resolver->get_provider(_found(0)("provider_id")->string());
             expect(_provider->ok() && _provider->size() != 0,
-                   "Couldn't find a provider of '" << _uri("path")->string());
+                   "Couldn't find a provider of '" << _uri("raw_path")->string());
             if (!_uri("scheme")->ok()) { _uri["scheme"] = _provider(0)("protocols")("default"); }
             auto _scheme =
               _upgraded_from_scheme.empty() ? _uri("scheme")->string() : _upgraded_from_scheme;

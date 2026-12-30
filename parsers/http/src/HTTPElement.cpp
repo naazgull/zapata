@@ -86,8 +86,14 @@ auto zpt::http::basic_message::status(zpt::status _status) -> zpt::basic_message
     return (*this);
 }
 
-auto zpt::http::basic_message::uri(std::string const& _s_uri) -> zpt::basic_message& {
-    auto _uri = zpt::uri::parse(_s_uri);
+auto zpt::http::basic_message::uri(zpt::json const& _to_set) -> zpt::basic_message& {
+    zpt::json _uri;
+    if (_to_set->is_string()) { _uri = zpt::uri::parse(_to_set->string()); }
+    else { _uri = _to_set; }
+
+    expect(zpt::uri::valid(_uri), "Invalid URI");
+    if (!_uri("raw_path")->ok()) { _uri["raw_path"] = zpt::uri::path::to_string(_uri); }
+    if (!_uri("path")->ok()) { _uri["path"] = zpt::split(_uri("raw_path")->string(), "/"); }
     if (_uri("domain")->ok()) {
         this->__underlying["headers"]["Host"] = zpt::uri::address::to_string(_uri);
     }
