@@ -202,7 +202,9 @@ auto zpt::events::receive::operator()(zpt::events::dispatcher::ptr _dispatcher)
             if (this->__events.size() == 0) {
                 if ((_transport->has_capability(zpt::transport_capability::SYNCHRONOUS) ||
                      _transport->has_capability(zpt::transport_capability::MULTIPLEXED)) &&
-                    _received->performative() != zpt::Reply) {
+                    !_transport->has_capability(zpt::transport_capability::PUB_SUB) &&
+                    _received->performative() != zpt::Reply &&
+                    _received->headers()("X-Reply") != "discard") {
                     auto _to_send = _transport->make_reply(_received);
                     _to_send->status(404);
                     this->__events.push_back(std::move(_dispatcher->make<zpt::events::send>(

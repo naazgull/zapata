@@ -109,6 +109,9 @@ auto zpt::runtime::initialize(int _argc, char** _argv, zpt::json const& _default
     if (_config("log")("target")->ok()) {
         zpt::log_fd = new std::ofstream{ _config("log")("target")->string() };
     }
+    zpt::interaction_timeout = _config("transport")("timeout")->ok()
+                                 ? static_cast<std::uint64_t>(_config("transport")("timeout"))
+                                 : 30000;
     auto _consumers = std::max(1LL,
                                _config("dispatcher")("limits")("max_workers")->ok()
                                  ? _config("dispatcher")("limits")("max_workers")->integer()

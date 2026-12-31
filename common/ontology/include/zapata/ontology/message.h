@@ -40,6 +40,7 @@
 #include <zapata/ontology/performative.h>
 
 namespace zpt {
+inline std::uint64_t interaction_timeout{ 30000 };
 
 /**
  * @brief Abstract base class for protocol-agnostic messages.
@@ -226,7 +227,9 @@ class call_context {
     /** @brief Current call state (UNPROCESSED, SENT, SUCCESS_REPLY, FAILURE_REPLY). */
     zpt::padded_atomic<int> __state{ zpt::CALL_STATE_SENT };
     /** @brief The reply message, set when a response is received. */
-    zpt::message __reply{ nullptr };
+    mutable zpt::message __reply{ nullptr };
+    /** @brief Creation timestamp */
+    std::uint64_t __created{ zpt::now<std::uint64_t>() };
 };
 
 /**

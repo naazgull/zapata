@@ -68,7 +68,13 @@ auto zpt::call_context::reply(zpt::message _to_update) -> call_context& {
 }
 
 auto zpt::call_context::is_replied() const -> bool {
-    return this->__state->load() > zpt::CALL_STATE_SENT;
+    auto _to_return = this->__state->load() > zpt::CALL_STATE_SENT;
+    if (!_to_return && zpt::now<std::uint64_t>() > this->__created + zpt::interaction_timeout) {
+        this->__reply = zpt::make_message<zpt::json_message>();
+        this->__reply->status(408);
+        return true;
+    }
+    return _to_return;
 }
 
 auto zpt::call_context::has_error() const -> bool {

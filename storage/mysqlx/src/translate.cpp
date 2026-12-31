@@ -428,6 +428,13 @@ auto zpt::storage::mysqlx::quote_value(zpt::json const& _to_quote) -> std::strin
 }
 
 auto zpt::storage::mysqlx::quote_name(std::string const& _to_quote) -> std::string {
+    auto _dot = _to_quote.find(".");
+    if (_dot != std::string::npos) {
+        auto _column = _to_quote.substr(0, _dot);
+        auto _member = _to_quote.substr(_dot + 1);
+        return std::format(
+          "`{}`->>\"$.{}\"", zpt::r_replace_multiple(_column, { "`" }, { "``" }), _member);
+    }
     return std::format("`{}`", zpt::r_replace_multiple(_to_quote, { "`" }, { "``" }));
 }
 
